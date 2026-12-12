@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; connect-src 'self' https://*.googleapis.com https://apis.google.com https://*.firebaseapp.com; frame-src https://ntuoutdoor-38ea6.firebaseapp.com https://accounts.google.com; img-src 'self' data: https://*.googleusercontent.com; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>管理後台｜台大 EMBA 門外社</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="admin">
+<main class="wrap wide" id="app">
+  <p class="loading">載入中…</p>
+</main>
+
+<template id="tpl-signin">
+  <section class="card center narrow-card">
+    <h1>管理後台</h1>
+    <p class="muted">請用已被加入管理員名單的 Google 帳號登入。</p>
+    <button type="button" class="btn primary big" id="btn-signin">使用 Google 帳號登入</button>
+    <p class="hint" id="signin-error" role="alert"></p>
+  </section>
+</template>
+
+<template id="tpl-denied">
+  <section class="card center narrow-card">
+    <h1>沒有管理權限</h1>
+    <p class="muted">目前登入的帳號 <strong id="denied-email"></strong> 不在管理員名單中。請聯絡系統管理者把你的 Email 加入 Firestore 的 <code>admins</code> 集合。</p>
+  </section>
+</template>
+
+<template id="tpl-admin">
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="review" class="active">審核名單</button>
+    <button role="tab" data-tab="reconcile">對帳工具</button>
+    <button role="tab" data-tab="posts">公告管理</button>
+    <button role="tab" data-tab="settings">網站設定</button>
+  </div>
+
+  <!-- 審核名單 -->
+  <section data-panel="review">
+    <div class="stats" id="stats"></div>
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="搜尋姓名、Email、電話、後五碼、級別…">
+      <div class="chips" id="chips"></div>
+      <span class="spacer"></span>
+      <button type="button" class="btn small ghost" id="btn-refresh">重新整理</button>
+      <button type="button" class="btn small" id="btn-csv">匯出 CSV</button>
+    </div>
+    <div class="table-wrap">
+      <table class="grid" id="grid">
+        <thead>
+          <tr>
+            <th>申請人</th>
+            <th>身分 / 級別</th>
+            <th>應設 LINE 暱稱</th>
+            <th>匯款<br><span class="muted small">後五碼 / 狀態</span></th>
+            <th>LINE 社群<br><span class="muted small">加入 / 實際暱稱</span></th>
+            <th>審核狀態</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="muted small">變更會自動儲存。「已更新」標記代表申請人在上次審核後修改過資料。</p>
+  </section>
+
+  <!-- 對帳工具 -->
+  <section data-panel="reconcile" hidden>
+    <div class="two-col">
+      <div class="card">
+        <h2>匯款對帳</h2>
+        <p class="muted small">把網路銀行的入帳明細（複製文字或匯出的 CSV 內容）貼進來，系統會抓出所有 5 碼以上的數字並與報名者的「匯款後五碼」比對。</p>
+        <textarea id="bank-text" rows="8" placeholder="貼上入帳明細…"></textarea>
+        <button type="button" class="btn" id="btn-bank">比對</button>
+        <div id="bank-result"></div>
+      </div>
+      <div class="card">
+        <h2>LINE 社群名單比對</h2>
+        <p class="muted small">把 LINE 社群成員暱稱貼進來（一行一位），系統會依「應設暱稱」判斷是否已加入、名稱是否符合規則，並找出不在報名名單內的成員。</p>
+        <textarea id="line-text" rows="8" placeholder="陳美雲-107A-女王&#10;小惠&#10;…"></textarea>
+        <button type="button" class="btn" id="btn-line">比對</button>
+        <div id="line-result"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 公告管理 -->
+  <section data-panel="posts" hidden>
+    <div class="two-col">
+      <form class="card" id="post-form">
+        <h2 id="post-form-title">新增公告</h2>
+        <input type="hidden" name="postId">
+        <label class="field req">標題<input name="postTitle" required maxlength="80"></label>
+        <label class="field">日期<input type="date" name="date"></label>
+        <label class="field">內容<textarea name="body" rows="8" placeholder="可直接貼網址，會自動變成連結"></textarea></label>
+        <label class="check"><input type="checkbox" name="pinned"> 置頂</label>
+        <div class="actions">
+          <button type="submit" class="btn primary">儲存公告</button>
+          <button type="button" class="btn ghost" id="post-reset">清除</button>
+        </div>
+      </form>
+      <div class="card">
+        <h2>已發布公告</h2>
+        <ul class="post-admin-list" id="post-list"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 網站設定 -->
+  <section data-panel="settings" hidden>
+    <div class="two-col">
+      <form class="card" id="private-form">
+        <h2>繳費與社群（登入後才看得到）</h2>
+        <label class="field">入社費（元）<input type="number" name="fee" min="0" step="1"></label>
+        <label class="field">費用說明<input name="feeNote"></label>
+        <label class="field">銀行名稱<input name="bankName" placeholder="例：連線商業銀行"></label>
+        <label class="field">銀行代碼<input name="bankCode" placeholder="例：824"></label>
+        <label class="field">帳號<input name="account"></label>
+        <label class="field">戶名<input name="holder"></label>
+        <label class="field">LINE 社群邀請連結<input type="url" name="lineInvite" placeholder="https://…"></label>
+        <button type="submit" class="btn primary">儲存</button>
+      </form>
+      <form class="card" id="public-form">
+        <h2>公開社團資訊（首頁）</h2>
+        <label class="field">宗旨標語<input name="tagline"></label>
+        <label class="field">宗旨說明<textarea name="purpose" rows="3"></textarea></label>
+        <label class="field">時間<input name="time"></label>
+        <label class="field">地點<input name="place"></label>
+        <label class="field">服裝<input name="dress"></label>
+        <label class="field">運動注意事項（一行一項）<textarea name="notes" rows="6"></textarea></label>
+        <label class="field">運作管理規則（一行一條）<textarea name="rules" rows="4"></textarea></label>
+        <button type="submit" class="btn primary">儲存</button>
+      </form>
+    </div>
+  </section>
+
+  <dialog id="detail">
+    <form method="dialog" class="detail-body" id="detail-form">
+      <header class="detail-head"><h2 id="d-title"></h2><button class="btn small ghost" value="close" aria-label="關閉">✕</button></header>
+      <dl class="kv" id="d-fields"></dl>
+      <label class="field">給申請人的備註（申請人看得到）<textarea name="note" rows="3"></textarea></label>
+      <div class="actions">
+        <button type="button" class="btn primary" id="d-save">儲存備註</button>
+      </div>
+    </form>
+  </dialog>
+</template>
+
+<script type="module" src="js/admin.js"></script>
+</body>
+</html>

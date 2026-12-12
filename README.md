@@ -1,2 +1,115 @@
-# ntuoutdoor
-門外社網站
+# 台大 EMBA 門外社：報名與管理網站
+
+純靜態網站，放在 **GitHub Pages**；登入和資料庫用 **Firebase**（Google 登入＋Firestore，免費方案就夠用）。
+不需要自己架伺服器，也不需要編譯：改完檔案 push 到 GitHub 就上線。
+
+## 功能
+
+| 頁面 | 給誰用 | 內容 |
+|---|---|---|
+| `index.html` 首頁 | 所有人 | 社團宗旨、時間地點、注意事項、公告（後台可編輯） |
+| `register.html` 報名 | 新社員 | Google 登入 → 5 步驟報名表（規則同意、基本資料、級別、其他、繳費）→ 進度頁 |
+| `admin.html` 後台 | 幹部 | 審核名單、匯款與 LINE 對帳、公告管理、網站設定 |
+
+**報名者**
+- 系統依填寫的資料自動產生 LINE 社群暱稱（`中文全名-身分別-花名`，例：`陳美雲-107A-女王`、`張小惠-107眷-00`），附「複製」按鈕
+- 進度頁會顯示：匯款核對、加入 LINE、暱稱是否符合、核准狀態，以及管理員的備註
+- 在「審核中／退回修改」時可以自己修改資料
+- 從 LINE 點開連結時，會自動改用手機的外部瀏覽器開啟（LINE 內建瀏覽器不能用 Google 登入）
+
+**管理員**
+- 審核名單：每筆資料都可以直接改「匯款狀態／已加入 LINE／實際暱稱／審核狀態」，自動儲存
+  - 輸入社群裡的實際暱稱，系統會自動判斷是否符合規則；不符合時會自動寫一則「請改名為…」的備註給申請人看
+  - 三項都 OK 時會出現「✓ 核准」按鈕
+  - 篩選：未結案、匯款待核對、未加入 LINE、暱稱未符合、可核准、申請人修改過資料
+  - 後五碼重複會標示「重複」
+  - 匯出 CSV（Excel 可直接開）
+- 對帳工具
+  - **匯款對帳**：把網銀入帳明細貼上，自動用後五碼比對，一鍵標記「已核對」（後五碼重複的不會自動標記）
+  - **LINE 名單比對**：把社群成員暱稱貼上（一行一位），找出：已加入且符合、已加入但暱稱不符、報名了卻沒加入、**在社群裡但沒有報名的人**
+- 公告管理、網站設定（入社費、匯款帳號、LINE 邀請連結、首頁文字）
+
+## 先看看效果（示範模式）
+
+`js/config.js` 裡的 Firebase 設定還沒填時，網站會用「示範模式」執行，資料只存在你的瀏覽器裡。
+在這個資料夾開終端機執行：
+
+```bash
+python3 -m http.server 8000
+```
+
+然後打開 http://localhost:8000。在報名頁登入會是「示範社員」，在後台登入會是「示範管理員」。
+
+---
+
+## 正式上線步驟
+
+### 1. 建立 Firebase 專案（約 10 分鐘）
+
+1. 到 https://console.firebase.google.com 建立專案（Google Analytics 可以不開）
+2. **專案總覽 → 新增應用程式 → 網頁 (</>)**，取個名字，不用勾 Hosting。
+   複製畫面上的 `firebaseConfig`，把 `apiKey`、`authDomain`、`projectId`、`appId` 貼進 `js/config.js`
+   （這組 apiKey 本來就是公開的，可以放在 GitHub；真正的保護靠下面的安全規則）
+3. **Authentication → 開始使用 → 登入方式 → Google → 啟用**
+4. **Firestore Database → 建立資料庫**，位置選 `asia-east1（台灣）`，選「正式版模式」
+5. **Firestore → 規則**：把 `firestore.rules` 整份貼上，按「發布」
+
+### 2. 新增管理員
+
+Firestore → **開始集合** → 集合 ID 填 `admins` → 文件 ID 填管理員的 Gmail（例如 `someone@gmail.com`，要和登入用的 Email 完全一樣）→ 隨便加一個欄位 `name`（字串）→ 儲存。
+要加幾位就建幾份文件。移除管理員就刪掉那份文件。
+
+### 3. 放上 GitHub Pages
+
+1. 在 GitHub 建一個新的 repository（免費帳號的 Pages 需要 public repo；程式碼公開沒關係，個資都在 Firebase）
+2. 把這個資料夾的檔案 push 上去
+3. Repository → **Settings → Pages** → Source 選 `Deploy from a branch`，Branch 選 `main`、`/ (root)` → Save
+4. 幾分鐘後網址會是 `https://<你的帳號>.github.io/<repo 名稱>/`
+5. 回到 Firebase：**Authentication → 設定 → 授權網域 → 新增網域**，加入 `<你的帳號>.github.io`
+
+### 4.（可選）自訂網域
+
+不買網域也能用 github.io 網址先上線。之後買了網域（例如 `ntuemba-outdoor.tw`）：
+
+1. 在網域商的 DNS 設定：
+   - `www` 新增 **CNAME** → `<你的帳號>.github.io`
+   - 根網域（`@`）新增 4 筆 **A** 記錄：`185.199.108.153`、`185.199.109.153`、`185.199.110.153`、`185.199.111.153`
+2. GitHub → Settings → Pages → **Custom domain** 填網域 → Save，等 DNS 生效後勾 **Enforce HTTPS**
+3. Firebase → Authentication → 授權網域，加入新網域（`www.` 和不含 `www.` 的都加）
+
+### 5. 第一次登入後台
+
+打開 `admin.html` 用管理員帳號登入 → **網站設定**：填入社費、銀行、帳號、戶名、LINE 社群邀請連結 → 儲存。
+（匯款帳號存在資料庫，報名者登入後才看得到，不會出現在 GitHub 上。）
+
+---
+
+## 檔案說明
+
+```
+index.html          首頁（公開資訊、公告）
+register.html       報名頁
+admin.html          管理後台
+css/style.css       樣式
+js/config.js        ★ Firebase 設定、網站名稱、預設文字
+js/store.js         資料層入口（自動選 Firebase 或示範模式）
+js/store-firebase.js
+js/store-demo.js
+js/common.js        共用工具、LINE 暱稱規則（suggestLineName）
+js/register.js      報名流程
+js/admin.js         後台
+js/home.js          首頁
+firestore.rules     ★ Firestore 安全規則（貼到 Firebase Console）
+```
+
+## 資料安全
+
+- 報名者只能讀寫**自己**那一筆，而且不能改審核欄位；審核通過後就不能再改資料
+- 只有 `admins` 名單裡的 Email 能看全部名單、改審核狀態、發公告、改設定
+- 匯款帳號與 LINE 邀請連結只給已登入者讀取
+- 報名表有個資法第 8 條告知與同意勾選
+- 後台的 CSV 匯出含個資，下載後請妥善保管
+
+## 費用
+
+Firebase 免費方案（Spark）每天 5 萬次讀取、2 萬次寫入，社團規模用不完。GitHub Pages 免費。只有自訂網域需要付費（約每年幾百元）。

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; connect-src 'self' https://*.googleapis.com https://apis.google.com https://*.firebaseapp.com; frame-src https://ntuoutdoor-38ea6.firebaseapp.com https://accounts.google.com; img-src 'self' data: https://*.googleusercontent.com; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>報名入社｜台大 EMBA 門外社</title>
+  <meta name="description" content="台大 EMBA 門外社社員入社報名">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main class="wrap narrow" id="app">
+  <p class="loading">載入中…</p>
+</main>
+
+<!-- 未登入 -->
+<template id="tpl-signin">
+  <section class="card center">
+    <h1>社員入社報名</h1>
+    <p class="muted">請先用 Google 帳號登入。登入後可以填寫報名表，之後也能隨時回來查看審核進度。</p>
+    <button type="button" class="btn primary big" id="btn-signin">
+      <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+      使用 Google 帳號登入
+    </button>
+    <p class="hint" id="signin-error" role="alert"></p>
+  </section>
+</template>
+
+<!-- 報名表 -->
+<template id="tpl-form">
+  <form id="reg-form" novalidate>
+    <ol class="stepper" aria-label="報名步驟">
+      <li>規則</li><li>基本資料</li><li>級別</li><li>其他</li><li>繳費</li>
+    </ol>
+
+    <!-- Step 1 -->
+    <fieldset class="card step" data-step="0">
+      <legend>門外社運作管理規則</legend>
+      <div id="rules-box" class="rules"></div>
+      <label class="check req"><input type="checkbox" name="agreeRules" required> 已閱讀並同意『門外社運作管理規則』</label>
+
+      <h3>個人資料蒐集告知</h3>
+      <div class="privacy muted small">
+        依個人資料保護法第 8 條，本社蒐集您的姓名、聯絡方式、生日、學籍資訊與緊急聯絡人資料，
+        目的為社員資格審核、會員管理、活動聯繫及緊急事故處理，僅限本社管理人員於社員資格存續期間內使用。
+        您可隨時向本社請求查詢、更正或刪除您的資料；若不提供必要資料，將無法完成入社審核。
+      </div>
+      <label class="check req"><input type="checkbox" name="agreePrivacy" required> 我已了解並同意上述個人資料蒐集與使用</label>
+    </fieldset>
+
+    <!-- Step 2 -->
+    <fieldset class="card step" data-step="1" hidden>
+      <legend>基本資料</legend>
+      <label class="field req">中文姓名<input name="nameZh" required maxlength="30" placeholder="例：王麥可" autocomplete="name"></label>
+      <label class="field req">英文姓名<input name="nameEn" required maxlength="60" placeholder="例：Michael Wang"></label>
+      <label class="field req">小名／戈壁花名<input name="nickname" required maxlength="20" placeholder="例：麥哥（沒有可填 00）"></label>
+      <label class="field req">生日<input type="date" name="birthday" required></label>
+      <label class="field req">行動電話<input type="tel" name="phone" required pattern="09[0-9]{8}" inputmode="numeric" placeholder="0912345678" autocomplete="tel"></label>
+      <label class="field req">LINE ID<input name="lineId" required maxlength="40" placeholder="例：abcd1234"></label>
+      <label class="field req">緊急聯絡人（僅用於緊急事件）<input name="emergencyName" required maxlength="30"></label>
+      <label class="field req">緊急聯絡人電話<input type="tel" name="emergencyPhone" required pattern="0[0-9]{8,9}" inputmode="numeric" placeholder="0912345678"></label>
+    </fieldset>
+
+    <!-- Step 3 -->
+    <fieldset class="card step" data-step="2" hidden>
+      <legend>級別訊息</legend>
+      <label class="field req">身分
+        <select name="identity" required>
+          <option value="">請選擇</option>
+          <option value="本人">校友／在校生本人</option>
+          <option value="眷屬">眷屬</option>
+          <option value="師長">師長</option>
+        </select>
+      </label>
+
+      <div class="field req" data-group="program">學程
+        <div class="options">
+          <label><input type="radio" name="program" value="EMBA" required> EMBA</label>
+          <label><input type="radio" name="program" value="iMBA"> iMBA</label>
+          <label><input type="radio" name="program" value="GMBA"> GMBA</label>
+          <label><input type="radio" name="program" value="Grad school"> 研究所</label>
+          <label><input type="radio" name="program" value="Undergraduate"> 大學部</label>
+          <label class="other"><input type="radio" name="program" value="__other"> 其他：<input name="program_other" maxlength="30"></label>
+        </div>
+        <span class="hint">眷屬請選擇「所屬校友」的學程。</span>
+      </div>
+
+      <label class="field req" id="f-cohort">級別<input name="cohort" required maxlength="10" placeholder="例：111、112、B92"></label>
+
+      <div class="field req" data-group="classGroup" id="f-class">班別
+        <div class="options">
+          <label><input type="radio" name="classGroup" value="A 班"> A 班</label>
+          <label><input type="radio" name="classGroup" value="B 班"> B 班</label>
+          <label><input type="radio" name="classGroup" value="C 班"> C 班</label>
+          <label><input type="radio" name="classGroup" value="台旦班"> 台旦班</label>
+          <label class="other"><input type="radio" name="classGroup" value="__other"> 其他：<input name="classGroup_other" maxlength="20"></label>
+        </div>
+      </div>
+
+      <div class="field req" data-group="track" id="f-track">組別
+        <div class="options">
+          <label><input type="radio" name="track" value="財金組"> 財金組</label>
+          <label><input type="radio" name="track" value="商學組"> 商學組</label>
+          <label><input type="radio" name="track" value="國企組"> 國企組</label>
+          <label><input type="radio" name="track" value="會計組"> 會計組</label>
+          <label><input type="radio" name="track" value="資管組"> 資管組</label>
+          <label class="other"><input type="radio" name="track" value="__other"> 其他：<input name="track_other" maxlength="20"></label>
+        </div>
+      </div>
+
+      <label class="field" id="f-referrer">推薦人<span class="hint">（非台大 EMBA 校友必填）</span>
+        <input name="referrer" maxlength="30" placeholder="推薦學長姐的中文姓名">
+      </label>
+    </fieldset>
+
+    <!-- Step 4 -->
+    <fieldset class="card step" data-step="3" hidden>
+      <legend>其他訊息</legend>
+      <label class="field req">是否為戈友<input name="gobi" required maxlength="20" placeholder="例：戈14A、戈14B、N/A"></label>
+      <div class="field" data-group="goals">跑步目標（可複選）
+        <div class="options">
+          <label><input type="checkbox" name="goals" value="減重"> 減重</label>
+          <label><input type="checkbox" name="goals" value="健康"> 健康</label>
+          <label><input type="checkbox" name="goals" value="破 PB"> 破 PB</label>
+          <label class="other"><input type="checkbox" name="goals" value="__other"> 其他：<input name="goals_other" maxlength="30"></label>
+        </div>
+      </div>
+    </fieldset>
+
+    <!-- Step 5 -->
+    <fieldset class="card step" data-step="4" hidden>
+      <legend>繳費與加入社群</legend>
+      <div id="pay-box" class="pay-box"></div>
+      <label class="field req">匯款帳號後五碼<input name="payLast5" required pattern="[0-9]{5}" maxlength="5" inputmode="numeric" placeholder="例：12345"></label>
+      <label class="field">匯款日期<input type="date" name="payDate"></label>
+
+      <div class="line-preview">
+        <div class="muted small">加入 LINE 社群後，請把社群暱稱設為：</div>
+        <div class="line-name" id="line-name-preview">—</div>
+        <div class="hint">格式：中文全名-身分別-戈壁花名或綽號。依你前面填的資料自動產生，若不正確請回上一步修改。</div>
+      </div>
+    </fieldset>
+
+    <div class="form-nav">
+      <button type="button" class="btn ghost" id="btn-prev">返回</button>
+      <button type="button" class="btn primary" id="btn-next">繼續</button>
+      <button type="submit" class="btn primary" id="btn-submit" hidden>送出報名</button>
+    </div>
+    <p class="hint center" id="form-error" role="alert"></p>
+  </form>
+</template>
+
+<!-- 已報名：狀態頁 -->
+<template id="tpl-status">
+  <section class="card">
+    <div class="status-head">
+      <div>
+        <h1 id="st-title">報名已送出</h1>
+        <p class="muted small" id="st-sub"></p>
+      </div>
+      <span class="badge" id="st-badge"></span>
+    </div>
+    <div class="note-box" id="st-note" hidden></div>
+
+    <h3>入社進度</h3>
+    <ul class="checklist" id="st-checklist"></ul>
+
+    <div class="line-preview">
+      <div class="muted small">LINE 社群暱稱請設為：</div>
+      <div class="line-name-row">
+        <span class="line-name" id="st-line-name"></span>
+        <button type="button" class="btn small" id="btn-copy">複製</button>
+      </div>
+    </div>
+
+    <div class="actions">
+      <a class="btn primary" id="btn-line" target="_blank" rel="noopener" hidden>加入 LINE 社群</a>
+      <button type="button" class="btn ghost" id="btn-edit" hidden>修改報名資料</button>
+    </div>
+    <div id="st-pay" class="pay-box compact"></div>
+  </section>
+</template>
+
+<script type="module" src="js/register.js"></script>
+</body>
+</html>

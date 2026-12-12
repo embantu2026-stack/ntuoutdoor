@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; connect-src 'self' https://*.googleapis.com https://apis.google.com https://*.firebaseapp.com; frame-src https://ntuoutdoor-38ea6.firebaseapp.com https://accounts.google.com; img-src 'self' data: https://*.googleusercontent.com; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>台大 EMBA 門外社</title>
+  <meta name="description" content="台大 EMBA 門外社：每週二晚上七點，台大田徑場一起運動。線上報名入社。">
+  <meta property="og:title" content="台大 EMBA 門外社">
+  <meta property="og:description" content="健康的、好玩的、稍具挑戰性的戶外活動。線上報名入社。">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<section class="hero">
+  <div class="wrap">
+    <p class="eyebrow">TOGETHER STRONGER</p>
+    <h1 id="h-name">台大 EMBA 門外社</h1>
+    <p class="lead" id="h-tagline"></p>
+    <div class="hero-actions">
+      <a class="btn primary big" href="register.html">報名入社</a>
+      <a class="btn ghost-light big" href="#info">社團資訊</a>
+    </div>
+  </div>
+</section>
+
+<main class="wrap">
+  <section class="info-grid" id="info">
+    <div class="info-card"><div class="k">時間</div><div class="v" id="i-time"></div></div>
+    <div class="info-card"><div class="k">地點</div><div class="v" id="i-place"></div></div>
+    <div class="info-card"><div class="k">服裝</div><div class="v" id="i-dress"></div></div>
+  </section>
+
+  <section class="card">
+    <h2>最新公告</h2>
+    <ul class="posts" id="posts"><li class="muted">載入中…</li></ul>
+  </section>
+
+  <div class="two-col">
+    <section class="card">
+      <h2>社團宗旨</h2>
+      <p id="i-purpose"></p>
+      <h3>運作管理規則</h3>
+      <ol id="i-rules"></ol>
+    </section>
+    <section class="card">
+      <h2>運動時注意事項</h2>
+      <ul class="ticks" id="i-notes"></ul>
+    </section>
+  </div>
+
+  <section class="card cta">
+    <div>
+      <h2>如何入社</h2>
+      <ol class="steps-inline">
+        <li>用 Google 帳號登入並填寫報名表</li>
+        <li>匯款入社費並填寫帳號後五碼</li>
+        <li>加入 LINE 社群並依規則設定暱稱</li>
+        <li>幹部核對後完成入社</li>
+      </ol>
+    </div>
+    <a class="btn primary big" href="register.html">開始報名</a>
+  </section>
+</main>
+
+<script type="module" src="js/home.js"></script>
+</body>
+</html>

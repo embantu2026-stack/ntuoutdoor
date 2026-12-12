@@ -1,0 +1,105 @@
+rules_version = '2';
+
+// 門外社報名系統 — Firestore 安全規則
+// 部署：Firebase Console → Firestore Database → 規則 → 貼上後「發布」
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // 管理員名單放在 admins 集合，文件 ID = 管理員的 Google Email
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email));
+    }
+
+    // 申請人自己可以填寫／修改的欄位（審核欄位 review 只有管理員能寫）
+    function applicantKeys() {
+      return ['nameZh', 'nameEn', 'nickname', 'birthday', 'phone', 'lineId',
+              'emergencyName', 'emergencyPhone', 'identity', 'program', 'cohort',
+              'classGroup', 'track', 'referrer', 'gobi', 'goals',
+              'payLast5', 'payDate', 'lineName', 'agreeRules', 'agreePrivacy',
+              'updatedAt'];
+    }
+
+    // 字串欄位：必須是字串，且不超過指定長度
+    function str(d, k, max) {
+      return d[k] is string && d[k].size() <= max;
+    }
+
+    // 每個申請人欄位都檢查型別與長度，避免有人繞過網頁直接寫入垃圾資料
+    function validApplicant(d) {
+      return str(d, 'nameZh', 30) && d.nameZh.size() > 0
+        && str(d, 'nameEn', 60)
+        && str(d, 'nickname', 20)
+        && str(d, 'birthday', 10)
+        && str(d, 'phone', 20)
+        && str(d, 'lineId', 40)
+        && str(d, 'emergencyName', 30)
+        && str(d, 'emergencyPhone', 20)
+        && d.identity in ['本人', '眷屬', '師長']
+        && str(d, 'program', 30)
+        && str(d, 'cohort', 10)
+        && str(d, 'classGroup', 20)
+        && str(d, 'track', 20)
+        && str(d, 'referrer', 30)
+        && str(d, 'gobi', 20)
+        && d.goals is list && d.goals.size() <= 6
+        && d.payLast5 is string && d.payLast5.matches('^[0-9]{5}$')
+        && str(d, 'payDate', 10)
+        && str(d, 'lineName', 60)
+        && d.agreeRules == true
+        && d.agreePrivacy == true
+        && d.updatedAt == request.time;
+    }
+
+    match /applications/{uid} {
+      allow read: if (signedIn() && request.auth.uid == uid) || isAdmin();
+
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(applicantKeys().concat(['uid', 'email', 'createdAt']))
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.createdAt == request.time
+        && validApplicant(request.resource.data);
+
+      // 申請人只能在「審核中／退回修改」時修改自己的資料，且不能動審核欄位
+      allow update: if isAdmin()
+        || (signedIn()
+            && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(applicantKeys())
+            && (!('review' in resource.data) || resource.data.review.status in ['pending', 'returned'])
+            && validApplicant(request.resource.data));
+
+      allow delete: if isAdmin();
+    }
+
+    // 只能讀自己那一筆（用來判斷自己是不是管理員）；新增管理員請在 Console 手動建立
+    match /admins/{email} {
+      allow read: if signedIn() && request.auth.token.email == email;
+      allow write: if false;
+    }
+
+    // 公開公告
+    match /posts/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 公開社團資訊（時間、地點、規則…）
+    match /settings/public {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 匯款帳號、LINE 社群邀請連結：登入後才看得到
+    match /settings/private {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+  }
+}
