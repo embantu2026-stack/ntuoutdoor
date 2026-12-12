@@ -1,5 +1,5 @@
 // 示範模式：所有資料存在這台瀏覽器的 localStorage，方便在設定 Firebase 前先看畫面與流程。
-const KEY = 'mws-demo-v1';
+const KEY = 'mws-demo-v2';
 const USER_KEY = 'mws-demo-user';
 const now = () => new Date().toISOString();
 
@@ -13,6 +13,10 @@ function seed() {
     agreePrivacy: true, createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z',
   };
   return {
+    admins: {
+      [ADMIN.email]: { name: '示範管理員' },
+      'leader@demo.local': { name: '示範社長', addedBy: ADMIN.email, addedAt: '2026-12-01T10:00:00Z' },
+    },
     applications: {
       a1: { ...base, uid: 'a1', email: 'queen@example.com', nameZh: '陳美雲', nameEn: 'May Chen', nickname: '女王',
         identity: '本人', program: 'EMBA', cohort: '107', classGroup: 'A 班', track: '財金組', gobi: '戈14A',
@@ -69,7 +73,15 @@ export const store = {
     emit();
   },
   async signOut() { sessionStorage.removeItem(USER_KEY); emit(); },
-  async isAdmin(user) { return !!user && user.email === ADMIN.email; },
+  async isAdmin(user) { return !!user && !!load().admins[user.email]; },
+  async listAdmins() { return Object.entries(load().admins).map(([email, a]) => ({ email, ...clone(a) })); },
+  async addAdmin(email, name, byEmail) {
+    const d = load();
+    if (d.admins[email]) throw new Error('已在管理員名單中');
+    d.admins[email] = { name, addedBy: byEmail, addedAt: now() };
+    save(d);
+  },
+  async removeAdmin(email) { const d = load(); delete d.admins[email]; save(d); },
 
   async getApplication(uid) {
     const a = load().applications[uid];

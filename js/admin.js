@@ -37,6 +37,7 @@ store.onAuth(async (u) => {
   setupReconcile();
   setupPosts();
   setupSettings();
+  setupAdmins();
   await loadApps();
 });
 
@@ -477,4 +478,62 @@ async function setupSettings() {
     data.fee = Number(data.fee) || 0;
     try { await store.saveSettings('private', data); toast('繳費設定已儲存'); } catch (err) { toast(`儲存失敗：${err.message}`, 'err'); }
   });
+}
+
+// =====================================================================
+// 管理員名單
+// =====================================================================
+let admins = [];
+
+function setupAdmins() {
+  const form = $('#admin-form');
+  const err = $('#admin-error');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    err.textContent = '';
+    const email = form.adminEmail.value.trim().toLowerCase();
+    const name = form.adminName.value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err.textContent = '請輸入正確的 Email'; return; }
+    if (admins.some((a) => a.email === email)) { err.textContent = '這個 Email 已經是管理員了'; return; }
+    if (!confirm(`確定要把 ${email} 加入管理員？\n對方將能看到所有報名者的個資。`)) return;
+    try {
+      await store.addAdmin(email, name, me.email);
+      toast('已加入管理員');
+      form.reset();
+      loadAdmins();
+    } catch (e2) { err.textContent = `加入失敗：${e2.message || e2}`; }
+  });
+
+  $('#admin-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-act="remove"]');
+    if (!b) return;
+    const email = b.dataset.email;
+    if (!confirm(`確定要移除管理員 ${email}？`)) return;
+    try {
+      await store.removeAdmin(email);
+      toast('已移除');
+      loadAdmins();
+    } catch (e2) { toast(`移除失敗：${e2.message || e2}`, 'err'); }
+  });
+  loadAdmins();
+}
+
+async function loadAdmins() {
+  try {
+    admins = await store.listAdmins();
+  } catch (e) {
+    $('#admin-list').innerHTML = `<li class="error">讀取失敗：${esc(e.message || e)}</li>`;
+    return;
+  }
+  admins.sort((a, b) => a.email.localeCompare(b.email));
+  $('#admin-list').innerHTML = admins.map((a) => {
+    const self = a.email === me.email;
+    const meta = [a.addedBy && `由 ${a.addedBy} 加入`, a.addedAt && fmtDate(a.addedAt)].filter(Boolean).join('，');
+    return `<li>
+      <div><strong>${esc(a.name || '（未填名字）')}</strong>${self ? ' <span class="tag">你</span>' : ''}
+        <div class="muted small">${esc(a.email)}</div>
+        ${meta ? `<div class="muted small">${esc(meta)}</div>` : ''}</div>
+      <div class="row-actions">${self ? '' : `<button type="button" class="btn small danger" data-act="remove" data-email="${esc(a.email)}">移除</button>`}</div>
+    </li>`;
+  }).join('') || '<li class="muted">（沒有資料）</li>';
 }

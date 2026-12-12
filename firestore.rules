@@ -78,10 +78,19 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 只能讀自己那一筆（用來判斷自己是不是管理員）；新增管理員請在 Console 手動建立
+    // 管理員名單：本人可讀自己那筆（判斷是否為管理員）；管理員可在後台檢視、新增、移除
+    // 不能移除自己，避免最後一位管理員把自己鎖在外面
     match /admins/{email} {
-      allow read: if signedIn() && request.auth.token.email == email;
-      allow write: if false;
+      allow read: if (signedIn() && request.auth.token.email == email) || isAdmin();
+      allow create: if isAdmin()
+        && email == email.lower()
+        && email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
+        && request.resource.data.keys().hasOnly(['name', 'addedBy', 'addedAt'])
+        && str(request.resource.data, 'name', 30)
+        && request.resource.data.addedBy == request.auth.token.email
+        && request.resource.data.addedAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && email != request.auth.token.email;
     }
 
     // 公開公告

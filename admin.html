@@ -26,7 +26,7 @@
 <template id="tpl-denied">
   <section class="card center narrow-card">
     <h1>沒有管理權限</h1>
-    <p class="muted">目前登入的帳號 <strong id="denied-email"></strong> 不在管理員名單中。請聯絡系統管理者把你的 Email 加入 Firestore 的 <code>admins</code> 集合。</p>
+    <p class="muted">目前登入的帳號 <strong id="denied-email"></strong> 不在管理員名單中。請聯絡現有管理員，在後台的「管理員」分頁把這個 Email 加入。</p>
   </section>
 </template>
 
@@ -36,6 +36,7 @@
     <button role="tab" data-tab="reconcile">對帳工具</button>
     <button role="tab" data-tab="posts">公告管理</button>
     <button role="tab" data-tab="settings">網站設定</button>
+    <button role="tab" data-tab="admins">管理員</button>
   </div>
 
   <!-- 審核名單 -->
@@ -134,6 +135,25 @@
         <label class="field">運作管理規則（一行一條）<textarea name="rules" rows="4"></textarea></label>
         <button type="submit" class="btn primary">儲存</button>
       </form>
+    </div>
+  </section>
+
+  <!-- 管理員 -->
+  <section data-panel="admins" hidden>
+    <div class="two-col">
+      <form class="card" id="admin-form" novalidate>
+        <h2>新增管理員</h2>
+        <p class="muted small">對方要用這個 Google 帳號登入後台。請確認 Email 完全正確（會自動轉成小寫）。</p>
+        <label class="field req">Google 帳號 Email<input type="email" name="adminEmail" required maxlength="100" placeholder="someone@gmail.com" autocomplete="off"></label>
+        <label class="field">名字 / 職稱<input name="adminName" maxlength="30" placeholder="例：王小明（總務）"></label>
+        <p class="hint error" id="admin-error" role="alert"></p>
+        <button type="submit" class="btn primary">加入管理員</button>
+      </form>
+      <div class="card">
+        <h2>目前的管理員</h2>
+        <ul class="post-admin-list" id="admin-list"></ul>
+        <p class="muted small">管理員可以看到所有報名者的個資，請只加入需要審核的幹部，卸任時記得移除。不能移除自己。</p>
+      </div>
     </div>
   </section>
 

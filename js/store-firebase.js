@@ -36,6 +36,17 @@ export const store = {
     }
   },
 
+  async listAdmins() {
+    const qs = await F.getDocs(F.collection(db, 'admins'));
+    return qs.docs.map((d) => ({ email: d.id, ...d.data() }));
+  },
+  async addAdmin(email, name, byEmail) {
+    await F.setDoc(F.doc(db, 'admins', email), { name, addedBy: byEmail, addedAt: F.serverTimestamp() });
+  },
+  async removeAdmin(email) {
+    await F.deleteDoc(F.doc(db, 'admins', email));
+  },
+
   async getApplication(uid) {
     const s = await F.getDoc(F.doc(db, 'applications', uid));
     return s.exists() ? { id: s.id, ...s.data() } : null;
