@@ -51,4 +51,5 @@ export const DEFAULT_PRIVATE = {
   account: '',
   holder: '',
   lineInvite: '',
+  lineQr: '', // LINE 社群 QR Code 圖片（後台上傳，存成 data URL）
 };

@@ -471,12 +471,58 @@ async function setupSettings() {
 
   const vf = $('#private-form');
   Object.keys(DEFAULT_PRIVATE).forEach((k) => (vf[k].value = V[k] ?? ''));
+  setupQrUpload(vf);
   vf.addEventListener('submit', async (e) => {
     e.preventDefault();
     const data = {};
     Object.keys(DEFAULT_PRIVATE).forEach((k) => (data[k] = vf[k].value.trim()));
     data.fee = Number(data.fee) || 0;
     try { await store.saveSettings('private', data); toast('繳費設定已儲存'); } catch (err) { toast(`儲存失敗：${err.message}`, 'err'); }
+  });
+}
+
+// LINE 社群 QR Code：縮成 400px PNG 存在 private 設定（只有登入者讀得到）
+function setupQrUpload(vf) {
+  const img = $('#qr-preview');
+  const msg = $('#qr-msg');
+  const clear = $('#qr-clear');
+  const refresh = () => {
+    const v = vf.lineQr.value;
+    img.hidden = !v;
+    clear.hidden = !v;
+    if (v) img.src = v; else img.removeAttribute('src');
+  };
+  refresh();
+  clear.addEventListener('click', () => { vf.lineQr.value = ''; $('#qr-file').value = ''; refresh(); msg.textContent = '已移除，按「儲存」後生效。'; });
+  $('#qr-file').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) { msg.textContent = '圖片太大（上限 5MB）'; return; }
+    try {
+      const bmp = await createImageBitmap(file);
+      const size = Math.min(400, bmp.width, bmp.height);
+      const scale = size / Math.max(bmp.width, bmp.height);
+      const c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * scale);
+      c.height = Math.round(bmp.height * scale);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(bmp, 0, 0, c.width, c.height);
+      vf.lineQr.value = c.toDataURL('image/png');
+      refresh();
+      msg.textContent = '已載入，按「儲存」後生效。';
+      // 支援的瀏覽器（Chrome / Edge）會順便讀出 QR Code 裡的網址，和上面的連結核對
+      if ('BarcodeDetector' in window) {
+        const found = (await new window.BarcodeDetector({ formats: ['qr_code'] }).detect(c))[0]?.rawValue || '';
+        if (!found) msg.textContent = '已載入，但讀不到 QR Code 內容，請確認圖片清楚。按「儲存」後生效。';
+        else if (!vf.lineInvite.value.trim()) { vf.lineInvite.value = found; msg.textContent = `已載入，並自動填入連結 ${found}。按「儲存」後生效。`; }
+        else if (found !== vf.lineInvite.value.trim()) msg.textContent = `⚠ QR Code 的網址（${found}）和上面填的連結不一樣，請確認。`;
+        else msg.textContent = '已載入，QR Code 與連結一致 ✓ 按「儲存」後生效。';
+      }
+    } catch (err) {
+      msg.textContent = `讀取圖片失敗：${err.message || err}`;
+    }
   });
 }
 

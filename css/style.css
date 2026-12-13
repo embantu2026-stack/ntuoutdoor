@@ -269,3 +269,15 @@ dialog::backdrop { background: rgba(10,30,20,.45); }
   .card { padding: 18px 16px; }
   .stepper li { font-size: .7rem; }
 }
+
+/* LINE 社群加入區塊 */
+.line-join { margin-top: 18px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #f6fbf6; }
+.line-join h3 { margin-top: 0; }
+.line-join-body { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.line-join-text { flex: 1 1 220px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.line-join-text p { margin: 0; }
+.line-qr { width: 180px; height: 180px; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px; }
+.line-link-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: .9rem; word-break: break-all; }
+.qr-edit { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; margin-top: 6px; font-weight: 400; }
+.qr-edit .line-qr { width: 140px; height: 140px; }
+@media (max-width: 560px) { .line-join-body { justify-content: center; } .line-join-text { align-items: stretch; } }

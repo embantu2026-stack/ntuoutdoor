@@ -268,10 +268,22 @@ function renderStatus() {
     try { await navigator.clipboard.writeText(lineName); toast('已複製暱稱'); } catch { toast('複製失敗，請手動選取', 'err'); }
   });
 
-  if (priv.lineInvite && r.status !== 'rejected') {
-    const btn = $('#btn-line');
-    btn.href = priv.lineInvite;
-    btn.hidden = false;
+  const invite = /^https:\/\//.test(priv.lineInvite || '') ? priv.lineInvite : '';
+  const qr = /^data:image\/(png|jpeg|webp);base64,/.test(priv.lineQr || '') ? priv.lineQr : '';
+  if ((invite || qr) && r.status !== 'rejected') {
+    $('#st-line-join').hidden = false;
+    if (qr) { $('#st-line-qr').src = qr; $('#st-line-qr').hidden = false; }
+    if (invite) {
+      $('#btn-line').href = invite;
+      $('#st-line-link').href = invite;
+      $('#st-line-link').textContent = invite;
+      $('#btn-copy-link').addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(invite); toast('已複製連結'); } catch { toast('複製失敗，請手動選取', 'err'); }
+      });
+    } else {
+      $('#btn-line').hidden = true;
+      $('.line-link-row').hidden = true;
+    }
   }
   if (['pending', 'returned'].includes(r.status)) {
     const edit = $('#btn-edit');

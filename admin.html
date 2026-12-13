@@ -121,7 +121,18 @@
         <label class="field">銀行代碼<input name="bankCode" placeholder="例：824"></label>
         <label class="field">帳號<input name="account"></label>
         <label class="field">戶名<input name="holder"></label>
-        <label class="field">LINE 社群邀請連結<input type="url" name="lineInvite" placeholder="https://…"></label>
+        <label class="field">LINE 社群邀請連結<input type="url" name="lineInvite" placeholder="https://line.me/ti/g/…"></label>
+        <div class="field">LINE 社群 QR Code
+          <input type="hidden" name="lineQr">
+          <div class="qr-edit">
+            <img id="qr-preview" class="line-qr" alt="QR Code 預覽" width="140" height="140" hidden>
+            <div>
+              <input type="file" id="qr-file" accept="image/png,image/jpeg,image/webp">
+              <button type="button" class="btn small ghost" id="qr-clear" hidden>移除圖片</button>
+              <p class="hint" id="qr-msg">上傳 LINE 社群的 QR Code 圖片（截圖即可），記得按下方「儲存」。</p>
+            </div>
+          </div>
+        </div>
         <button type="submit" class="btn primary">儲存</button>
       </form>
       <form class="card" id="public-form">
