@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; connect-src 'self' https://*.googleapis.com https://apis.google.com https://*.firebaseapp.com https://asia-east1-ntuoutdoor-38ea6.cloudfunctions.net http://localhost:3000; frame-src https://ntuoutdoor-38ea6.firebaseapp.com https://accounts.google.com; img-src 'self' data: https://*.googleusercontent.com; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>馬拉松團報管理｜台大 EMBA 門外社</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="admin">
+<main class="wrap wide" id="app">
+  <p class="loading">載入中…</p>
+</main>
+
+<template id="tpl-signin">
+  <section class="card center narrow-card">
+    <h1>馬拉松團報管理</h1>
+    <p class="muted">請用已被加入管理員名單的 Google 帳號登入。</p>
+    <button type="button" class="btn primary big" id="btn-signin">使用 Google 帳號登入</button>
+    <p class="hint" id="signin-error" role="alert"></p>
+  </section>
+</template>
+
+<template id="tpl-denied">
+  <section class="card center narrow-card">
+    <h1>沒有管理權限</h1>
+    <p class="muted">目前登入的帳號 <strong id="denied-email"></strong> 不在管理員名單中。</p>
+  </section>
+</template>
+
+<template id="tpl-admin">
+  <p><a href="admin.html">← 回管理後台</a></p>
+  <div class="banner warn" id="dry-banner" hidden>
+    目前是<strong>測試模式</strong>：上傳的檔案只會檢查，不會真的送到 iRunner。確認沒問題後，把 <code>functions/config.json</code> 的 <code>dryRun</code> 改成 <code>false</code> 再部署一次。
+  </div>
+
+  <section class="card">
+    <h2>iRunner 登入狀態</h2>
+    <div class="login-state"><span id="login-badge"></span><span class="muted small" id="login-time"></span>
+      <button type="button" class="btn small ghost" id="btn-check">立即檢查</button></div>
+    <details>
+      <summary>怎麼更新登入狀態？（登入失效時才需要）</summary>
+      <ol class="small">
+        <li>用電腦的 Chrome 登入 iRunner，打開 <code id="import-url"></code></li>
+        <li>按 F12 開啟開發人員工具 →「Network（網路）」分頁 → 重新整理頁面</li>
+        <li>點列表第一個 <code>import_sign_up</code> →「Headers」→ 在 Request Headers 找到 <code>cookie:</code>，複製整串值</li>
+        <li>貼到下面，按「更新」。之後系統每 10 分鐘自動連一次 iRunner 保持登入。</li>
+      </ol>
+      <p class="hint">這串 Cookie 等同你的 iRunner 管理者身分，只貼在這裡，不要傳給別人。之後在 iRunner 按「登出」會讓它失效。</p>
+    </details>
+    <textarea class="mono" id="cookie" placeholder="貼上整串 cookie，例如 name=value; name2=value2" aria-label="iRunner cookie"></textarea>
+    <div class="form-nav"><button type="button" class="btn primary" id="btn-save">更新</button></div>
+  </section>
+
+  <div class="stats" id="stats"></div>
+
+  <section class="card">
+    <h2>上傳紀錄</h2>
+    <div class="table-wrap">
+      <table class="grid">
+        <thead><tr><th>上傳</th><th>團體／領隊</th><th>人數</th><th>上傳者</th><th>狀態</th><th>說明</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</template>
+
+<script type="module" src="js/marathon-admin.js"></script>
+</body>
+</html>

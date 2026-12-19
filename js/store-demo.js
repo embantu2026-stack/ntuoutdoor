@@ -73,6 +73,8 @@ export const store = {
     emit();
   },
   async signOut() { sessionStorage.removeItem(USER_KEY); emit(); },
+  // 示範模式：轉送伺服器用 DEV_AUTH=1 啟動時接受這種假 token
+  async getIdToken() { const u = currentUser(); return u ? `dev:${u.email}` : null; },
   async isAdmin(user) { return !!user && !!load().admins[user.email]; },
   async listAdmins() { return Object.entries(load().admins).map(([email, a]) => ({ email, ...clone(a) })); },
   async addAdmin(email, name, byEmail) {

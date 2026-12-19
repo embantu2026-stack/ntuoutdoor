@@ -9,6 +9,7 @@ const impl = DEMO ? await import('./store-demo.js') : await import('./store-fire
  * store 介面
  *  onAuth(cb)                       登入狀態改變時呼叫 cb(user|null)
  *  signIn() / signOut()
+ *  getIdToken()                     → 給 Cloud Functions（functions/）驗證身分用
  *  isAdmin(user)                    → boolean
  *  listAdmins() / addAdmin(email, name, byEmail) / removeAdmin(email)   （管理員）
  *  getApplication(uid)              → 申請資料 | null

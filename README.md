@@ -85,6 +85,75 @@ python3 -m http.server 8000
 
 ---
 
+## 馬拉松團報上傳（自動轉送 iRunner）
+
+同學在 `marathon.html` 用 Google 登入，上傳大會的團報 Excel。系統先檢查格式，通過後自動送到運動筆記（iRunner）後台匯入，同學在同一頁就能看到結果。
+幹部在 `marathon-admin.html`（管理後台有連結）看所有上傳、iRunner 登入狀態，也能重送。
+
+```
+同學 ──上傳──▶ Cloud Function「relay」── 檢查、整理格式、存進 Firestore（marathonJobs）
+                                     │
+                Firestore 有新的一筆 ──▶「onMarathonJob」── 用幹部的 iRunner 登入狀態匯入
+                每 10 分鐘 ──────────▶「marathonTick」── 保持 iRunner 登入、送出等待中的
+```
+
+- 網站本身還是放在 GitHub Pages。轉送程式在 `functions/`，部署到同一個 Firebase 專案的 **Cloud Functions**（台灣機房 asia-east1）。
+- iRunner 沒有公開 API，這是模擬幹部在後台按「確定匯入團報訂單」。iRunner 改版時 `functions/lib/irunner.js` 可能要跟著改。
+- 同一份內容重複上傳不會再送一次。送出途中斷線、不確定有沒有成功時，會標成「待幹部確認」，**不會自動重送**，避免重複報名。
+
+### 第一次部署
+
+1. Firebase Console → 左下角 **升級** → 選 **Blaze（用多少付多少）** 並綁信用卡。Cloud Functions 一定要 Blaze；這個用量在免費額度內，通常每月 0 元。建議到 Google Cloud 的「預算與快訊」設一個 100 元的提醒。
+2. 在電腦安裝 Firebase 工具並登入（只要做一次）：
+   ```bash
+   npm install -g firebase-tools
+   ```
+   ```bash
+   firebase login
+   ```
+3. 在這個資料夾（網站根目錄）部署：
+   ```bash
+   cd functions && npm install && cd ..
+   ```
+   ```bash
+   firebase deploy --only functions
+   ```
+   第一次會問要不要開啟幾個 Google Cloud API，都回答 Yes。完成後畫面會顯示 `relay` 的網址，應該是
+   `https://asia-east1-ntuoutdoor-38ea6.cloudfunctions.net/relay`。如果不一樣，請改 `js/config.js` 的 `MARATHON.relayUrl`，以及 `marathon.html`、`marathon-admin.html` 最上面 CSP 的 `connect-src`。
+4. 把網站 push 到 GitHub（GitHub Pages 會自動更新）。
+5. 打開 `marathon-admin.html`，依畫面說明貼上 iRunner 的登入 Cookie，確認顯示「登入中」。
+6. 目前是**測試模式**（`functions/config.json` 的 `dryRun: true`）：上傳只檢查、不送出。自己上傳幾份確認沒問題後，把 `dryRun` 改成 `false`，再執行一次 `firebase deploy --only functions`。
+7. 正式模式下先上傳一份 **1–2 人的測試團報**，到 iRunner 後台確認訂單正確，再開放給同學。
+
+### 設定（`functions/config.json`，改完要重新部署）
+
+| 欄位 | 說明 |
+|---|---|
+| `actid` | iRunner 活動編號（iRunner 後台網址 `/dashboard/858/...` 裡的數字） |
+| `dryRun` | `true` 只檢查不送出；`false` 正式送到 iRunner |
+| `ageBaseDate` | 判斷「未滿 18 歲要填監護人」的基準日，請改成比賽日 |
+| `allowedOrigins` | 可以呼叫的網站網址 |
+| `notifyWebhook` | 選填。登入失效或需要人工確認時通知（Slack／Discord／Teams 的 webhook 網址） |
+| `importOptions` | 對應 iRunner 匯入頁的選項：`isfree` 訂單付費（0 全付費、1 全免費、2–6 其他組合）、`paymode` 付款方式（`ECCVS` 超商代碼、`ECATM` ATM，`bankcode` 選銀行）、`checkin` 報到方式、其餘 `chk_*` 等勾選框 |
+
+### iRunner 登入失效時
+
+Cookie 過期、在 iRunner 按了登出，或平台要求重新登入，都會讓登入失效。這時上傳的檔案會停在「等待轉送」，不會遺失。到 `marathon-admin.html` 貼上新的 Cookie 後會自動繼續送出。
+
+### 本機測試（不需要 Firebase，也不會送到 iRunner）
+
+1. 暫時把 `js/config.js` 的 `apiKey` 改成 `YOUR_` 開頭，網站就會進入示範模式（**測完記得改回來，不要 commit**）
+2. 開兩個終端機：
+   ```bash
+   cd functions && npm install && npm run dev
+   ```
+   ```bash
+   python3 -m http.server 8000
+   ```
+3. 打開 http://localhost:8000/marathon.html（示範社員）與 http://localhost:8000/marathon-admin.html（示範管理員）
+
+---
+
 ## 檔案說明
 
 ```
@@ -100,6 +169,11 @@ js/common.js        共用工具、LINE 暱稱規則（suggestLineName）
 js/register.js      報名流程
 js/admin.js         後台
 js/home.js          首頁
+marathon.html       馬拉松團報上傳（js/marathon.js）
+marathon-admin.html 馬拉松團報管理（js/marathon-admin.js）
+js/marathon-common.js 呼叫 Cloud Functions 的共用工具
+functions/          Cloud Functions：檢查 Excel、轉送 iRunner（lib/excel.js、lib/irunner.js、lib/core.js）
+firebase.json       部署設定（firebase deploy --only functions）
 firestore.rules     ★ Firestore 安全規則（貼到 Firebase Console）
 ```
 

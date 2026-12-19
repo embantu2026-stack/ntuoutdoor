@@ -1,0 +1,19 @@
+{
+  "name": "ntuoutdoor-functions",
+  "private": true,
+  "description": "門外社網站的 Firebase Cloud Functions：馬拉松團報上傳，自動轉送到 iRunner（運動筆記）匯入",
+  "main": "index.js",
+  "scripts": {
+    "dev": "DEV_AUTH=1 node dev-server.js",
+    "deploy": "firebase deploy --only functions",
+    "logs": "firebase functions:log"
+  },
+  "engines": { "node": "22" },
+  "dependencies": {
+    "busboy": "^1.6.0",
+    "express": "^4.21.2",
+    "firebase-admin": "^13.0.2",
+    "firebase-functions": "^6.3.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  }
+}

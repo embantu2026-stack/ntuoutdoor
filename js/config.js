@@ -42,6 +42,16 @@ export const DEFAULT_PUBLIC = {
   ],
 };
 
+// ============================================================
+// 4) 馬拉松團報上傳（marathon.html）
+//    relayUrl：Firebase Cloud Functions「relay」的網址（functions/ 資料夾），結尾不要加 /
+//    改了網址也要一起改 marathon.html、marathon-admin.html 最上面 CSP 的 connect-src
+// ============================================================
+export const MARATHON = {
+  title: '2027 臺大 EMBA 第十五屆校園馬拉松接力賽',
+  relayUrl: 'https://asia-east1-ntuoutdoor-38ea6.cloudfunctions.net/relay',
+};
+
 // 匯款帳號與 LINE 邀請連結請在後台「網站設定」填寫（存在資料庫，登入後才看得到），不要寫在這裡。
 export const DEFAULT_PRIVATE = {
   fee: 2500,

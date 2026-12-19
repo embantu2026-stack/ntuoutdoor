@@ -26,6 +26,10 @@ export const store = {
   signOut() {
     return A.signOut(auth);
   },
+  // 呼叫 Cloud Functions（functions/）時，用來證明登入身分
+  async getIdToken() {
+    return auth.currentUser ? auth.currentUser.getIdToken() : null;
+  },
   async isAdmin(user) {
     if (!user) return false;
     try {

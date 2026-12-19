@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; connect-src 'self' https://*.googleapis.com https://apis.google.com https://*.firebaseapp.com https://asia-east1-ntuoutdoor-38ea6.cloudfunctions.net http://localhost:3000; frame-src https://ntuoutdoor-38ea6.firebaseapp.com https://accounts.google.com; img-src 'self' data: https://*.googleusercontent.com; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>馬拉松團報上傳｜台大 EMBA 門外社</title>
+  <meta name="description" content="上傳馬拉松接力賽團體報名 Excel，自動完成運動筆記（iRunner）報名">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main class="wrap narrow" id="app">
+  <p class="loading">載入中…</p>
+</main>
+
+<template id="tpl-signin">
+  <section class="card center">
+    <h1 class="m-title">馬拉松團報上傳</h1>
+    <p class="muted">請先用 Google 帳號登入。登入後可以上傳團報 Excel，並隨時回來查看報名結果。</p>
+    <button type="button" class="btn primary big" id="btn-signin">使用 Google 帳號登入</button>
+    <p class="hint" id="signin-error" role="alert"></p>
+  </section>
+</template>
+
+<template id="tpl-main">
+  <section class="card">
+    <h1 class="m-title">馬拉松團報上傳</h1>
+    <p class="muted">上傳填好的團報 Excel，系統會先檢查格式，通過後自動送到運動筆記（iRunner）完成報名。</p>
+    <ol class="ticks">
+      <li>使用大會的「團報範例檔」填寫，<strong>不要新增、刪除或移動欄位</strong>。</li>
+      <li>第 4 列填領隊資料，第 7 列開始填成員；記得刪除範例那一列。</li>
+      <li>一份檔案＝一個團體。上傳後如果要修改，請先聯絡幹部，不要直接再傳一份（會變成重複報名）。</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <label class="dropzone" id="drop">
+      <strong>點這裡選擇檔案，或把 Excel 拖進來</strong>
+      <span class="muted small">.xlsx、.xls，上限 5 MB</span>
+      <input type="file" id="file" accept=".xlsx,.xls">
+    </label>
+    <p class="file-name" id="file-name" hidden></p>
+    <div class="form-nav">
+      <button type="button" class="btn primary" id="btn-upload" disabled>上傳並檢查</button>
+    </div>
+    <div id="upload-result" role="status"></div>
+  </section>
+
+  <section class="card">
+    <h2>我上傳過的團報</h2>
+    <div id="my-jobs"><p class="muted">載入中…</p></div>
+  </section>
+</template>
+
+<script type="module" src="js/marathon.js"></script>
+</body>
+</html>

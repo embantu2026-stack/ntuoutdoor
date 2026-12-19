@@ -105,6 +105,9 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // 馬拉松團報（marathonJobs、marathonPrivate）：只有 Cloud Functions 能讀寫（後端不受這份規則限制），
+    // 網頁端一律不能直接讀寫，所以這裡刻意不寫任何 match，維持預設拒絕。
+
     // 匯款帳號、LINE 社群邀請連結：登入後才看得到
     match /settings/private {
       allow read: if signedIn();

@@ -117,6 +117,7 @@ export function initChrome(page) {
   const nav = [
     ['index.html', '首頁', 'home'],
     ['register.html', '報名入社', 'register'],
+    ['marathon.html', '馬拉松團報', 'marathon'],
   ];
   const header = document.createElement('header');
   header.className = 'site-header';
