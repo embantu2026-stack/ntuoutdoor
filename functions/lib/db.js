@@ -24,6 +24,11 @@ function firestoreDb() {
   return {
     verifyToken: (t) => admin.auth().verifyIdToken(t),
     async isAdmin(email) { return (await fdb.doc(`admins/${email}`).get()).exists; },
+    /** 門外社報名審核通過的社員 */
+    async isApprovedMember(uid) {
+      const s = await fdb.doc(`applications/${uid}`).get();
+      return s.exists && s.data().review?.status === 'approved';
+    },
     async getSession() { const s = await session.get(); return s.exists ? s.data() : {}; },
     async saveCookies(cookies) { await session.set({ cookies, savedAt: new Date().toISOString() }, { merge: true }); },
     async saveLoginStatus(st) { await session.set(st, { merge: true }); },
@@ -56,6 +61,7 @@ function localDb() {
   const write = (f, v) => fs.writeFileSync(P(f), JSON.stringify(v, null, 1));
   const all = () => read('jobs.json', []);
   const admins = (process.env.DEV_ADMINS || 'admin@demo.local').split(',').map((s) => s.trim().toLowerCase());
+  const approved = (process.env.DEV_APPROVED || 'member@demo.local').split(',').map((s) => s.trim().toLowerCase());
   const db = {
     async verifyToken(t) {
       if (!t.startsWith('dev:')) throw new Error('bad token');
@@ -63,6 +69,7 @@ function localDb() {
       return { uid: 'dev-' + email, email, email_verified: true };
     },
     async isAdmin(email) { return admins.includes(email); },
+    async isApprovedMember(uid) { return approved.includes(uid.replace(/^dev-/, '')); },
     async getSession() { return read('session.json', {}); },
     async saveCookies(cookies) { write('session.json', { ...read('session.json', {}), cookies }); },
     async saveLoginStatus(st) { write('session.json', { ...read('session.json', {}), ...st }); },
@@ -84,6 +91,7 @@ function localDb() {
   return db;
 }
 
-const createDb = () => (process.env.DEV_AUTH === '1' ? localDb() : firestoreDb());
+// 在 Cloud Functions 上（有 K_SERVICE）一律用 Firestore 與真正的 Google 登入驗證，不可能進入本機測試模式
+const createDb = () => (process.env.DEV_AUTH === '1' && !process.env.K_SERVICE ? localDb() : firestoreDb());
 
 module.exports = { createDb };

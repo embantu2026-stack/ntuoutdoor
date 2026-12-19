@@ -141,7 +141,22 @@ function createApp(db, hooks = {}) {
     res.status(403).json({ error: '沒有管理權限' });
   }
 
-  app.post('/api/upload', auth, async (req, res) => {
+  // 誰可以上傳：預設只有門外社已核准社員與管理員，避免陌生人借用幹部的 iRunner 權限建立訂單
+  async function uploader(req, res, next) {
+    const isAdmin = req.user.verified && (await db.isAdmin(req.user.email));
+    if (!isAdmin) {
+      if (cfg.uploaders !== 'any' && !(await db.isApprovedMember(req.user.uid))) {
+        return res.status(403).json({ error: '只有門外社已核准的社員可以上傳。還沒入社請先到「報名入社」，已入社請用報名時的 Google 帳號登入。' });
+      }
+      const mine = (await db.listJobsByUid(req.user.uid)).filter((j) => j.status !== 'failed');
+      if (mine.length >= cfg.maxUploadsPerUser) {
+        return res.status(429).json({ error: `每個帳號最多上傳 ${cfg.maxUploadsPerUser} 份團報，需要更多請聯絡幹部。` });
+      }
+    }
+    next();
+  }
+
+  app.post('/api/upload', auth, uploader, async (req, res) => {
     try {
       let f;
       try { f = await readUpload(req, cfg.maxUploadMB * 1024 * 1024); }

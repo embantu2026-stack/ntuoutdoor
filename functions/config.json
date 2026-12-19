@@ -5,6 +5,8 @@
   "ageBaseDate": "2027-03-01",
   "keepAliveMinutes": 10,
   "maxUploadMB": 5,
+  "uploaders": "any",
+  "maxUploadsPerUser": 5,
   "allowedOrigins": ["https://ntuoutdoor.club", "https://www.ntuoutdoor.club", "http://localhost:8000"],
   "importOptions": {
     "isfree": 0,
