@@ -78,9 +78,27 @@ class IRunnerClient {
     return res;
   }
 
+  /**
+   * GET，並跟著 iRunner 網站內的轉址走（每一步都更新 cookie）。
+   * iRunner 的短效登入過期時，會轉到 /auth/callback 用長效登入自動續上，再轉回原頁。
+   * 只跟同一個網站的轉址；轉到其他網站（例如登入頁）就停，代表真的要重新登入。
+   */
+  async getFollow(url, maxHops = 5) {
+    let res = await this.request(url);
+    for (let hop = 0; hop < maxHops && res.status >= 300 && res.status < 400; hop++) {
+      const loc = res.headers.get('location');
+      if (!loc) break;
+      const next = new URL(loc, this.base + url);
+      if (next.origin !== new URL(this.base).origin) break;
+      url = next.pathname + next.search;
+      res = await this.request(url);
+    }
+    return res;
+  }
+
   /** 讀取匯入頁：回傳 csrf_token；沒登入回傳 null */
   async fetchCsrf() {
-    const res = await this.request(`/dashboard/${this.actid}/import_sign_up`);
+    const res = await this.getFollow(`/dashboard/${this.actid}/import_sign_up`);
     const html = res.status === 200 ? await res.text() : '';
     const m = html.match(/name="csrf_token"[^>]*value="([0-9a-f]{16,})"/i)
       || html.match(/value="([0-9a-f]{16,})"[^>]*name="csrf_token"/i);
