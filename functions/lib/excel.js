@@ -121,9 +121,9 @@ function parseAndValidate(buf, opts) {
     const item = m[10];
     if (item && !ITEMS.includes(item)) { errors.push(`${who}報名項目「${item}」不在選單中，請用下拉選單選擇`); return; }
     if (item && item !== '小小馬') {
-      const max = item.includes('21KM') ? 9 : 7;
+      const max = 9; // 21KM 與 10.5KM 都是 1–7 棒，8、9 為候補
       if (!m[11]) errors.push(`${who}接力賽要填小隊名稱`);
-      if (!/^\d+$/.test(m[12]) || +m[12] < 1 || +m[12] > max) errors.push(`${who}棒次請填 1–${max}${max === 9 ? '（8、9 為候補）' : ''}`);
+      if (!/^\d+$/.test(m[12]) || +m[12] < 1 || +m[12] > max) errors.push(`${who}棒次請填 1–${max}（8、9 為候補）`);
       else (legs[`${item}「${m[11]}」第 ${m[12]} 棒`] ||= []).push(m._row);
       const k = `${item}「${m[11]}」`; count[k] = (count[k] || 0) + 1;
     }
@@ -134,7 +134,7 @@ function parseAndValidate(buf, opts) {
   });
   for (const [k, rs] of Object.entries(legs)) if (rs.length > 1) errors.push(`${k}重複：第 ${rs.join('、')} 列`);
   for (const [k, c] of Object.entries(count)) {
-    const max = k.includes('21KM') ? 9 : 7;
+    const max = 9;
     if (c > max) errors.push(`${k}有 ${c} 人，超過上限 ${max} 人`);
   }
   if (errors.length) return { errors };

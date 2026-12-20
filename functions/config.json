@@ -2,7 +2,7 @@
   "_說明": "非機密設定，可以放在 GitHub。改完要重新部署：firebase deploy --only functions。dryRun 改成 false 才會真的送到 iRunner。",
   "actid": 858,
   "dryRun": true,
-  "ageBaseDate": "2027-03-01",
+  "ageBaseDate": "2027-02-21",
   "keepAliveMinutes": 10,
   "maxUploadMB": 5,
   "uploaders": "any",
