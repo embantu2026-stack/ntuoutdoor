@@ -83,6 +83,12 @@ async function syncProgress(db) {
   })().finally(() => { syncing = null; });
   return syncing;
 }
+/** 管理者手動指定＋設定檔固定排除的訂單（例如測試訂單） */
+async function allOverrides(db) {
+  const ov = await db.getOverrides();
+  for (const code of cfg.hiddenOrders || []) ov[code] = progress.HIDE;
+  return ov;
+}
 const PROGRESS_EVERY_MS = (cfg.progressMinutes || 30) * 60 * 1000;
 
 /** 定時執行：保持 iRunner 登入、登入恢復後送出等待中的、處理卡住的 */
@@ -209,7 +215,7 @@ function createApp(db, hooks = {}) {
 
   // 報名進度：登入 Google 就能看（只有班級、組別、隊名、人數、繳費狀態）
   app.get('/api/progress', auth, async (req, res) => {
-    res.json(progress.summarize(await db.getProgress(), await db.getOverrides()));
+    res.json(progress.summarize(await db.getProgress(), await allOverrides(db)));
   });
 
   const admin = express.Router();
@@ -249,7 +255,7 @@ function createApp(db, hooks = {}) {
   });
   admin.get('/progress', async (req, res) => {
     const p = await db.getProgress();
-    const ov = await db.getOverrides();
+    const ov = await allOverrides(db);
     res.json({ updatedAt: p?.updatedAt || null, hide: progress.HIDE,
       orders: (p?.orders || []).map((o) => ({ code: o.code, status: o.status, teamName: o.teamName, people: o.people,
         teams: o.teams.map((t) => t.subteam).filter(Boolean), classAuto: progress.autoLabel(o), classOverride: ov[o.code] || '' })) });
