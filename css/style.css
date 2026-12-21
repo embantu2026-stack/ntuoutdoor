@@ -308,10 +308,25 @@ table.grid.compact td[rowspan] { vertical-align: top; font-weight: 600; }
 table.team-table { table-layout: fixed; }
 table.team-table .c-item { width: 30%; } table.team-table .c-team { width: 40%; }
 table.team-table .c-num { width: 12%; } table.team-table .c-pay { width: 18%; }
-table.grid.stat-table { min-width: 640px; }
-.stat-table th.grp { text-align: center; border-left: 1px solid var(--line); }
-.stat-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+/* 各班報名統計：電腦上整張表不用左右捲動；競賽組／歡樂組／合計之間有隔線 */
+table.grid.stat-table { min-width: 0; width: 100%; table-layout: fixed; }
+.stat-table th, .stat-table td { padding: 9px 6px; }
+.stat-table th.cls { width: 15%; vertical-align: middle; }
+.stat-table th.grp { text-align: center; font-size: .95rem; }
+.stat-table .num { text-align: center; font-variant-numeric: tabular-nums; }
+.stat-table .gs { border-left: 2px solid #c5cec5; }
+.stat-table .tot { background: #f6f9f5; }
+.stat-table thead .tot { background: #e9efe7; }
 .stat-table td.ok { color: var(--ok); font-weight: 600; }
 .stat-table td.warn { color: var(--warn); font-weight: 600; }
-.stat-table tfoot th, .stat-table tfoot td { font-weight: 700; border-top: 2px solid var(--line); background: #f8faf7; }
+.stat-table td.zero { color: #b4bab4; font-weight: 400; }
+.stat-table tbody tr:hover td, .stat-table tbody tr:hover th { background: #f1f5ef; }
+.stat-table tfoot th, .stat-table tfoot td { font-weight: 700; border-top: 2px solid #c5cec5; background: #eef3ec; }
+@media (max-width: 640px) { table.grid.stat-table { min-width: 560px; } .stat-table th.grp { font-size: .85rem; } }
 .stat .k { line-height: 1.4; }
+@media (max-width: 560px) {
+  table.team-table .c-item { width: 28%; } table.team-table .c-team { width: 34%; }
+  table.team-table .c-num { width: 12%; } table.team-table .c-pay { width: 26%; }
+  table.team-table th, table.team-table td { padding: 8px 4px; font-size: .85rem; }
+  table.team-table .badge { padding: 2px 6px; }
+}

@@ -37,7 +37,9 @@ function shortItem(item) {
 }
 
 const payBadge = (t) => `<span class="badge ${t.paid ? 's-approved' : 's-pending'}">${esc(t.status)}</span>`;
-const num = (n, cls = '') => (n ? `<td class="num ${cls}">${n}</td>` : '<td class="num muted">0</td>');
+const num = (n, cls = '') => `<td class="num ${cls}${n ? '' : ' zero'}">${n}</td>`;
+/** 一個分組（競賽組／歡樂組／合計）的三格：隊數、已繳、未繳；第一格畫分組隔線 */
+const trio = (c, tot = '') => num(c.teams, `gs ${tot}`) + num(c.paid, `ok ${tot}`) + num(c.unpaid, `warn ${tot}`);
 
 async function renderMain() {
   app.replaceChildren($('#tpl-main').content.cloneNode(true));
@@ -58,18 +60,18 @@ async function renderMain() {
 
   $('#stat-table').innerHTML = `
     <thead>
-      <tr><th rowspan="2">班級</th><th colspan="3" class="grp">競賽組 21K</th><th colspan="3" class="grp">歡樂組 10.5K</th><th colspan="3" class="grp">合計</th></tr>
-      <tr><th class="num">隊數</th><th class="num">已繳</th><th class="num">未繳</th><th class="num">隊數</th><th class="num">已繳</th><th class="num">未繳</th><th class="num">隊數</th><th class="num">已繳</th><th class="num">未繳</th></tr>
+      <tr><th rowspan="2" class="cls">班級</th><th colspan="3" class="grp gs">競賽組 21K</th><th colspan="3" class="grp gs">歡樂組 10.5K</th><th colspan="3" class="grp gs tot">合計</th></tr>
+      <tr><th class="num gs ">隊數</th><th class="num ">已繳</th><th class="num ">未繳</th><th class="num gs ">隊數</th><th class="num ">已繳</th><th class="num ">未繳</th><th class="num gs tot">隊數</th><th class="num tot">已繳</th><th class="num tot">未繳</th></tr>
     </thead>
     <tbody>${d.stats.map((s) => `<tr><th><a href="#c-${encodeURIComponent(s.cls)}">${esc(s.cls)}</a></th>
-      ${num(s.comp.teams)}${num(s.comp.paid, 'ok')}${num(s.comp.unpaid, 'warn')}
-      ${num(s.fun.teams)}${num(s.fun.paid, 'ok')}${num(s.fun.unpaid, 'warn')}
-      ${num(s.all.teams)}${num(s.all.paid, 'ok')}${num(s.all.unpaid, 'warn')}</tr>`).join('')
+      ${trio(s.comp)}
+      ${trio(s.fun)}
+      ${trio(s.all, 'tot')}</tr>`).join('')
       || '<tr><td colspan="10" class="muted">目前還沒有接力隊伍報名</td></tr>'}</tbody>
     ${d.stats.length ? `<tfoot><tr><th>總計</th>
-      ${num(T.comp.teams)}${num(T.comp.paid, 'ok')}${num(T.comp.unpaid, 'warn')}
-      ${num(T.fun.teams)}${num(T.fun.paid, 'ok')}${num(T.fun.unpaid, 'warn')}
-      ${num(T.teams)}${num(T.paid, 'ok')}${num(T.unpaid, 'warn')}</tr></tfoot>` : ''}`;
+      ${trio(T.comp)}
+      ${trio(T.fun)}
+      ${trio(T, 'tot')}</tr></tfoot>` : ''}`;
 
   const K = d.kids;
   const kidsPaid = K.list.filter((k) => k.paid).reduce((s, k) => s + k.people, 0);
