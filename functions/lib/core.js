@@ -144,6 +144,7 @@ function createApp(db, hooks = {}) {
         'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Max-Age': '3600' });
     }
     if (req.method === 'OPTIONS') return res.sendStatus(204);
+    res.set('Cache-Control', 'no-store');
     next();
   });
 
@@ -208,7 +209,6 @@ function createApp(db, hooks = {}) {
 
   // 報名進度：登入 Google 就能看（只有班級、組別、隊名、人數、繳費狀態）
   app.get('/api/progress', auth, async (req, res) => {
-    res.set('Cache-Control', 'private, max-age=60');
     res.json(progress.summarize(await db.getProgress(), await db.getOverrides()));
   });
 
@@ -252,7 +252,7 @@ function createApp(db, hooks = {}) {
     const ov = await db.getOverrides();
     res.json({ updatedAt: p?.updatedAt || null, hide: progress.HIDE,
       orders: (p?.orders || []).map((o) => ({ code: o.code, status: o.status, teamName: o.teamName, people: o.people,
-        teams: o.teams.map((t) => t.subteam).filter(Boolean), classAuto: o.classAuto, classOverride: ov[o.code] || '' })) });
+        teams: o.teams.map((t) => t.subteam).filter(Boolean), classAuto: progress.autoLabel(o), classOverride: ov[o.code] || '' })) });
   });
   admin.post('/progress/sync', async (req, res) => {
     try { const s = await syncProgress(db); res.json({ ok: true, orders: s.orders.length, updatedAt: s.updatedAt }); }

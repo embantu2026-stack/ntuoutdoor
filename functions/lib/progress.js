@@ -97,32 +97,53 @@ function toSnapshot(orders) {
   };
 }
 
-/** 給網站看的匯總：班級 → 組別 → 隊伍（套用管理者手動設定的班級） */
+/** 依報名項目分組：在校生依班級；校友、企業聯隊各自一類；小小馬另計 */
+const KIDS = '小小馬', ALUMNI = '校友', CORP = '企業聯隊', UNKNOWN = '未分類';
+function teamClass(item, order, overrides) {
+  if (item === KIDS) return KIDS;
+  if (item.includes('【校友組】')) return ALUMNI;
+  if (item.includes('【企業聯隊】')) return CORP;
+  return overrides[order.code] || order.classAuto || UNKNOWN;
+}
+/** 管理頁顯示用：這張訂單會被分到哪裡（不含手動指定） */
+function autoLabel(order) {
+  const set = new Set(order.teams.map((t) => teamClass(t.item, order, {})));
+  return [...set].join('、') || UNKNOWN;
+}
+const division = (item) => (item.includes('21KM') ? 'comp' : item.includes('10.5KM') ? 'fun' : 'other');
+
+/** 給網站看的匯總：各班統計（競賽組／歡樂組、繳費與否）＋各班隊伍明細＋小小馬人數 */
 function summarize(snapshot, overrides = {}) {
   const rows = [];
   for (const o of snapshot?.orders || []) {
-    if (EXCLUDED.includes(o.status)) continue;
-    const cls = overrides[o.code] || o.classAuto || '未分類';
-    if (cls === HIDE) continue;
+    if (EXCLUDED.includes(o.status) || overrides[o.code] === HIDE) continue;
     const paid = PAID.includes(o.status);
     for (const t of o.teams) {
-      rows.push({ cls, item: t.item, team: t.subteam || o.teamName, people: t.people, status: o.status, paid });
+      rows.push({ cls: teamClass(t.item, o, overrides), item: t.item, div: division(t.item),
+        team: t.subteam || o.teamName, people: t.people, status: o.status, paid });
     }
   }
-  const order = (c) => (c === '未分類' ? [2, ''] : /級|[A-Z]$/.test(c) ? [0, c] : [1, c]);
-  const classes = [...new Set(rows.map((r) => r.cls))].sort((a, b) => {
-    const [pa, sa] = order(a), [pb, sb] = order(b);
+  const kids = rows.filter((r) => r.cls === KIDS);
+  const teams = rows.filter((r) => r.cls !== KIDS);
+  const rankCls = (c) => (c === ALUMNI ? [1, ''] : c === CORP ? [2, ''] : c === UNKNOWN ? [3, ''] : [0, c]);
+  const classes = [...new Set(teams.map((r) => r.cls))].sort((a, b) => {
+    const [pa, sa] = rankCls(a), [pb, sb] = rankCls(b);
     return pa - pb || sb.localeCompare(sa, 'zh-Hant', { numeric: true }); // 新的級別在前
   });
   const rank = (it) => (ITEMS.includes(it) ? ITEMS.indexOf(it) : 99);
-  const items = [...new Set(rows.map((r) => r.item))].sort((a, b) => rank(a) - rank(b));
+  const items = [...new Set(teams.map((r) => r.item))].sort((a, b) => rank(a) - rank(b));
+  const count = (rs) => ({ teams: rs.length, paid: rs.filter((r) => r.paid).length, unpaid: rs.filter((r) => !r.paid).length,
+    people: rs.reduce((s, r) => s + r.people, 0) });
   return {
     updatedAt: snapshot?.updatedAt || null,
-    totals: { teams: rows.filter((r) => r.item !== '小小馬').length, people: rows.reduce((s, r) => s + r.people, 0),
-      paidPeople: rows.filter((r) => r.paid).reduce((s, r) => s + r.people, 0) },
-    items,
+    totals: { ...count(teams), comp: count(teams.filter((r) => r.div === 'comp')), fun: count(teams.filter((r) => r.div === 'fun')) },
+    stats: classes.map((cls) => {
+      const rs = teams.filter((r) => r.cls === cls);
+      return { cls, comp: count(rs.filter((r) => r.div === 'comp')), fun: count(rs.filter((r) => r.div === 'fun')), all: count(rs) };
+    }),
+    kids: { ...count(kids), list: kids.map(({ team, people, status, paid }) => ({ team, people, status, paid })) },
     classes: classes.map((cls) => {
-      const rs = rows.filter((r) => r.cls === cls);
+      const rs = teams.filter((r) => r.cls === cls);
       return {
         cls,
         people: rs.reduce((s, r) => s + r.people, 0),
@@ -135,4 +156,4 @@ function summarize(snapshot, overrides = {}) {
   };
 }
 
-module.exports = { parseOrderList, parseOrder, detectClass, fetchOrders, toSnapshot, summarize, HIDE };
+module.exports = { parseOrderList, parseOrder, detectClass, fetchOrders, toSnapshot, summarize, autoLabel, HIDE };

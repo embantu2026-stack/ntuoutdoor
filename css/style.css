@@ -308,3 +308,10 @@ table.grid.compact td[rowspan] { vertical-align: top; font-weight: 600; }
 table.team-table { table-layout: fixed; }
 table.team-table .c-item { width: 30%; } table.team-table .c-team { width: 40%; }
 table.team-table .c-num { width: 12%; } table.team-table .c-pay { width: 18%; }
+table.grid.stat-table { min-width: 640px; }
+.stat-table th.grp { text-align: center; border-left: 1px solid var(--line); }
+.stat-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.stat-table td.ok { color: var(--ok); font-weight: 600; }
+.stat-table td.warn { color: var(--warn); font-weight: 600; }
+.stat-table tfoot th, .stat-table tfoot td { font-weight: 700; border-top: 2px solid var(--line); background: #f8faf7; }
+.stat .k { line-height: 1.4; }

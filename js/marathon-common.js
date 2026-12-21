@@ -9,7 +9,7 @@ export async function api(path, opts = {}) {
   const token = await store.getIdToken();
   let res;
   try {
-    res = await fetch(BASE + path, { ...opts, headers: { ...(opts.headers || {}), Authorization: `Bearer ${token}` } });
+    res = await fetch(BASE + path, { cache: 'no-store', ...opts, headers: { ...(opts.headers || {}), Authorization: `Bearer ${token}` } });
   } catch {
     throw new Error('連不上上傳伺服器。伺服器可能正在啟動（約 30 秒），請稍後再試一次。');
   }
