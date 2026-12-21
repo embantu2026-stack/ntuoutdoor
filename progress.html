@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; connect-src 'self' https://*.googleapis.com https://apis.google.com https://*.firebaseapp.com https://asia-east1-ntuoutdoor-38ea6.cloudfunctions.net http://localhost:3000; frame-src https://ntuoutdoor-38ea6.firebaseapp.com https://accounts.google.com; img-src 'self' data: https://*.googleusercontent.com; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>馬拉松報名進度｜台大 EMBA 門外社</title>
+  <meta name="description" content="校園馬拉松接力賽各班報名進度">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main class="wrap" id="app">
+  <p class="loading">載入中…</p>
+</main>
+
+<template id="tpl-signin">
+  <section class="card center narrow-card">
+    <h1 class="p-title">報名進度</h1>
+    <p class="muted">請先用 Google 帳號登入，就能查看各班報名進度。</p>
+    <button type="button" class="btn primary big" id="btn-signin">使用 Google 帳號登入</button>
+    <p class="hint" id="signin-error" role="alert"></p>
+  </section>
+</template>
+
+<template id="tpl-main">
+  <section class="card">
+    <h1 class="p-title">報名進度</h1>
+    <p class="muted">資料來自運動筆記（iRunner）報名系統，約每 30 分鐘更新一次；已取消的報名不列入。<span id="updated"></span></p>
+  </section>
+  <div class="stats stats-4" id="stats"></div>
+  <section class="card">
+    <h2>各班總覽</h2>
+    <p class="muted small">格子裡是「隊數／人數」，小小馬只算人數。</p>
+    <div class="table-wrap flat"><table class="grid progress-matrix" id="matrix"></table></div>
+  </section>
+  <div id="classes"></div>
+</template>
+
+<script type="module" src="js/progress.js"></script>
+</body>
+</html>

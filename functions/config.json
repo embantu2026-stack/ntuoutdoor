@@ -4,6 +4,7 @@
   "dryRun": false,
   "ageBaseDate": "2027-02-21",
   "keepAliveMinutes": 10,
+  "progressMinutes": 30,
   "maxUploadMB": 5,
   "uploaders": "any",
   "maxUploadsPerUser": 5,

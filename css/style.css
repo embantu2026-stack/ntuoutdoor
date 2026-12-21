@@ -296,3 +296,15 @@ dialog::backdrop { background: rgba(10,30,20,.45); }
 .job-msg { white-space: pre-wrap; font-size: .85rem; color: var(--muted); max-width: 380px; }
 textarea.mono { font-family: ui-monospace, Menlo, monospace; font-size: .85rem; min-height: 70px; }
 .login-state { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* 馬拉松報名進度 */
+.stats.stats-4 { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 560px) { .stats.stats-4 { grid-template-columns: repeat(2, 1fr); } }
+.table-wrap.flat { box-shadow: none; }
+table.grid.progress-matrix, table.grid.compact { min-width: 0; }
+table.grid.progress-matrix td, table.grid.progress-matrix th { white-space: nowrap; }
+table.grid.compact td[rowspan] { vertical-align: top; font-weight: 600; }
+.grid .override-input { width: 7em; min-width: 0; margin-right: 4px; }
+table.team-table { table-layout: fixed; }
+table.team-table .c-item { width: 30%; } table.team-table .c-team { width: 40%; }
+table.team-table .c-num { width: 12%; } table.team-table .c-pay { width: 18%; }

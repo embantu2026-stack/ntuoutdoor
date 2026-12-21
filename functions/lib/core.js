@@ -4,6 +4,7 @@ const express = require('express');
 const Busboy = require('busboy');
 const { parseAndValidate } = require('./excel');
 const { IRunnerClient } = require('./irunner');
+const progress = require('./progress');
 
 const cfg = require('../config.json');
 if (process.env.DRY_RUN !== undefined) cfg.dryRun = process.env.DRY_RUN !== '0';
@@ -69,6 +70,21 @@ async function processQueue(db) {
   }
 }
 
+/** 從 iRunner 重新讀取報名進度（同時間只跑一個） */
+let syncing = null;
+async function syncProgress(db) {
+  if (syncing) return syncing;
+  syncing = (async () => {
+    const orders = await progress.fetchOrders(makeClient(db));
+    const snap = progress.toSnapshot(orders);
+    await db.saveProgress(snap);
+    log(`[進度] 讀到 ${snap.orders.length} 張訂單`);
+    return snap;
+  })().finally(() => { syncing = null; });
+  return syncing;
+}
+const PROGRESS_EVERY_MS = (cfg.progressMinutes || 30) * 60 * 1000;
+
 /** 定時執行：保持 iRunner 登入、登入恢復後送出等待中的、處理卡住的 */
 async function tick(db) {
   // 送出中超過 10 分鐘（程式中斷）→ 不知道有沒有送到，改成要人工確認
@@ -85,6 +101,10 @@ async function tick(db) {
   if (ok) {
     for (const j of await db.findJobsByStatus('waiting_login')) await db.updateJob(j.id, { status: 'queued', message: '排隊中，即將送到 iRunner' });
     await processQueue(db);
+    const p = await db.getProgress();
+    if (!p || Date.now() - Date.parse(p.updatedAt) > PROGRESS_EVERY_MS - 60 * 1000) {
+      try { await syncProgress(db); } catch (e) { log('[進度] 更新失敗：' + e.message); }
+    }
   } else if (before === true) {
     await notify('門外社網站：iRunner 登入已失效，請到「馬拉松團報管理」更新登入狀態');
   }
@@ -186,6 +206,12 @@ function createApp(db, hooks = {}) {
 
   app.get('/api/my-jobs', auth, async (req, res) => res.json((await db.listJobsByUid(req.user.uid)).map(pub)));
 
+  // 報名進度：登入 Google 就能看（只有班級、組別、隊名、人數、繳費狀態）
+  app.get('/api/progress', auth, async (req, res) => {
+    res.set('Cache-Control', 'private, max-age=60');
+    res.json(progress.summarize(await db.getProgress(), await db.getOverrides()));
+  });
+
   const admin = express.Router();
   admin.use(auth, adminOnly, express.json({ limit: '64kb' }));
   admin.get('/state', async (req, res) => {
@@ -221,6 +247,25 @@ function createApp(db, hooks = {}) {
     await db.updateJob(j.id, { status: 'sent', message: `幹部 ${req.user.email} 確認 iRunner 已匯入`, sentAt: new Date().toISOString() });
     res.json({ ok: true });
   });
+  admin.get('/progress', async (req, res) => {
+    const p = await db.getProgress();
+    const ov = await db.getOverrides();
+    res.json({ updatedAt: p?.updatedAt || null, hide: progress.HIDE,
+      orders: (p?.orders || []).map((o) => ({ code: o.code, status: o.status, teamName: o.teamName, people: o.people,
+        teams: o.teams.map((t) => t.subteam).filter(Boolean), classAuto: o.classAuto, classOverride: ov[o.code] || '' })) });
+  });
+  admin.post('/progress/sync', async (req, res) => {
+    try { const s = await syncProgress(db); res.json({ ok: true, orders: s.orders.length, updatedAt: s.updatedAt }); }
+    catch (e) { res.status(e.needLogin ? 409 : 502).json({ error: e.needLogin ? 'iRunner 登入已失效，請先更新登入狀態' : '讀取 iRunner 失敗：' + e.message }); }
+  });
+  admin.post('/progress/class', async (req, res) => {
+    const code = String(req.body.code || '');
+    const cls = String(req.body.cls || '').trim().slice(0, 20);
+    if (!/^[A-Z0-9]{3,30}$/.test(code)) return res.status(400).json({ error: '訂單編號不對' });
+    await db.setOverride(code, cls);
+    log(`[管理] ${req.user.email} 設定訂單 ${code} 班級：${cls || '（自動）'}`);
+    res.json({ ok: true });
+  });
   admin.get('/jobs/:id/file', async (req, res) => {
     const j = await db.getJob(req.params.id);
     const f = j && (await db.getFile(j.id));
@@ -233,4 +278,4 @@ function createApp(db, hooks = {}) {
   return app;
 }
 
-module.exports = { cfg, createApp, sendJob, processQueue, tick };
+module.exports = { cfg, createApp, sendJob, processQueue, tick, syncProgress };

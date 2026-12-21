@@ -101,7 +101,13 @@ python3 -m http.server 8000
 - iRunner 沒有公開 API，這是模擬幹部在後台按「確定匯入團報訂單」。iRunner 改版時 `functions/lib/irunner.js` 可能要跟著改。
 - 同一份內容重複上傳不會再送一次。送出途中斷線、不確定有沒有成功時，會標成「待幹部確認」，**不會自動重送**，避免重複報名。
 
-### 第一次部署
+### 報名進度頁（progress.html）
+
+- 登入 Google 就能看各班、各組別的報名隊伍、人數與繳費狀態（不顯示任何個人資料）。
+- 資料由 Cloud Functions 每 30 分鐘用管理者的 iRunner 登入讀取「篩選訂單」與各訂單頁，存在 Firestore `marathonProgress/latest`（`config.json` 的 `progressMinutes` 可調整）。
+- 班級從「團體名稱」或「小隊名稱」裡的級別自動判斷（例如 115C、108A、96）；判斷錯或看不出來的，在「馬拉松團報管理」頁指定，填「隱藏」可以不列入（例如測試訂單）。
+
+## 第一次部署
 
 1. Firebase Console → 左下角 **升級** → 選 **Blaze（用多少付多少）** 並綁信用卡。Cloud Functions 一定要 Blaze；這個用量在免費額度內，通常每月 0 元。建議到 Google Cloud 的「預算與快訊」設一個 100 元的提醒。
 2. 在電腦安裝 Firebase 工具並登入（只要做一次）：

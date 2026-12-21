@@ -3,6 +3,8 @@
 // Firestore 集合（只有 Cloud Functions 能讀寫；網頁端被 firestore.rules 預設擋住）：
 //   marathonJobs/{id}          每一份上傳：團體、人數、狀態、iRunner 回覆、整理後的 Excel
 //   marathonPrivate/irunner    管理者的 iRunner 登入 Cookie 與登入狀態
+//   marathonProgress/latest    從 iRunner 讀到的報名進度快照（只有團名、組別、人數、繳費狀態，沒有個資）
+//   marathonProgress/overrides 管理者手動指定的訂單班級
 //   admins/{email}             沿用網站原本的管理員名單（只讀）
 const fs = require('fs');
 const path = require('path');
@@ -15,6 +17,8 @@ function firestoreDb() {
   const fdb = admin.firestore();
   const jobs = fdb.collection('marathonJobs');
   const session = fdb.doc('marathonPrivate/irunner');
+  const progress = fdb.doc('marathonProgress/latest');
+  const overrides = fdb.doc('marathonProgress/overrides');
   const plain = (snap) => {
     if (!snap.exists) return null;
     const { file, ...d } = snap.data();
@@ -49,6 +53,14 @@ function firestoreDb() {
     async listJobsByUid(uid) { return (await list(jobs.where('uid', '==', uid))).sort((a, b) => b.createdAt.localeCompare(a.createdAt)); },
     findJobsByStatus: (status) => list(jobs.where('status', '==', status)),
     async findJobByHash(hash) { return (await list(jobs.where('hash', '==', hash))).find((j) => j.status !== 'failed') || null; },
+    async getProgress() { const s = await progress.get(); return s.exists ? s.data() : null; },
+    async saveProgress(p) { await progress.set(p); },
+    async getOverrides() { const s = await overrides.get(); return s.exists ? s.data().map || {} : {}; },
+    async setOverride(code, cls) {
+      const map = await this.getOverrides();
+      if (cls) map[code] = cls; else delete map[code];
+      await overrides.set({ map });
+    },
   };
 }
 
@@ -87,6 +99,14 @@ function localDb() {
     async listJobsByUid(uid) { return all().filter((j) => j.uid === uid).reverse(); },
     async findJobsByStatus(s) { return all().filter((j) => j.status === s); },
     async findJobByHash(h) { return all().find((j) => j.hash === h && j.status !== 'failed') || null; },
+    async getProgress() { return read('progress.json', null); },
+    async saveProgress(p) { write('progress.json', p); },
+    async getOverrides() { return read('overrides.json', {}); },
+    async setOverride(code, cls) {
+      const map = read('overrides.json', {});
+      if (cls) map[code] = cls; else delete map[code];
+      write('overrides.json', map);
+    },
   };
   return db;
 }

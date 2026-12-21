@@ -65,6 +65,20 @@
       </table>
     </div>
   </section>
+
+  <section class="card">
+    <h2>報名進度（<a href="progress.html">網站上的進度頁</a>）</h2>
+    <p class="muted small">系統每 30 分鐘從 iRunner 讀一次所有訂單，依「團體名稱」或「小隊名稱」裡的級別（例如 115C、108A、96）自動分班。
+      判斷錯或看不出來的，在「指定班級」填上正確班級；填「隱藏」可以不列入（例如測試訂單）；清空就改回自動判斷。</p>
+    <div class="login-state"><span class="muted small" id="progress-time"></span>
+      <button type="button" class="btn small ghost" id="btn-sync">立即從 iRunner 更新</button></div>
+    <div class="table-wrap">
+      <table class="grid compact">
+        <thead><tr><th>訂單</th><th>團體名稱</th><th>小隊</th><th>人數</th><th>狀態</th><th>自動判斷</th><th>指定班級</th></tr></thead>
+        <tbody id="progress-rows"></tbody>
+      </table>
+    </div>
+  </section>
 </template>
 
 <script type="module" src="js/marathon-admin.js"></script>

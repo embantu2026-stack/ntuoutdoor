@@ -27,6 +27,7 @@ store.onAuth(async (u) => {
   show('#tpl-admin');
   bind();
   load();
+  loadProgress();
 });
 
 function bind() {
@@ -44,6 +45,25 @@ function bind() {
     try { await api('/api/admin/check', { method: 'POST' }); } catch (e) { toast(e.message, 'err'); }
     load();
   });
+  $('#btn-sync').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    e.target.textContent = '更新中…（約 1 分鐘）';
+    try { const r = await api('/api/admin/progress/sync', { method: 'POST' }); toast(`已更新，共 ${r.orders} 張訂單`); }
+    catch (err) { toast(err.message, 'err'); }
+    e.target.disabled = false;
+    e.target.textContent = '立即從 iRunner 更新';
+    loadProgress();
+  });
+  $('#progress-rows').addEventListener('click', async (e) => {
+    const code = e.target.dataset.save;
+    if (!code) return;
+    const cls = app.querySelector(`input[data-code="${CSS.escape(code)}"]`).value.trim();
+    try {
+      await api('/api/admin/progress/class', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, cls }) });
+      toast(cls ? `${code} 設為「${cls}」` : `${code} 改回自動判斷`);
+    } catch (err) { toast(err.message, 'err'); }
+    loadProgress();
+  });
   $('#rows').addEventListener('click', async (e) => {
     const b = e.target.closest('button[data-act]');
     if (!b) return;
@@ -60,6 +80,26 @@ function bind() {
     } catch (err) { toast(err.message, 'err'); }
     load();
   });
+}
+
+async function loadProgress() {
+  let p;
+  try { p = await api('/api/admin/progress'); } catch (e) {
+    $('#progress-rows').innerHTML = `<tr><td colspan="7" class="error">${esc(e.message)}</td></tr>`;
+    return;
+  }
+  $('#progress-time').textContent = p.updatedAt ? `最後更新 ${fmtDate(p.updatedAt, true)}` : '還沒有從 iRunner 讀過資料';
+  const cancelled = (s) => ['已取消', '失效', '逾期', '已退款', '交易失敗', '已併單', '核保失敗'].includes(s);
+  $('#progress-rows').innerHTML = p.orders.filter((o) => !cancelled(o.status)).map((o) => `<tr>
+    <td class="mono small">${esc(o.code)}</td>
+    <td>${esc(o.teamName)}</td>
+    <td class="small">${esc([...new Set(o.teams)].join('、'))}</td>
+    <td>${o.people}</td>
+    <td>${esc(o.status)}</td>
+    <td>${esc(o.classAuto || '（看不出來）')}</td>
+    <td><input class="small-input override-input" data-code="${esc(o.code)}" value="${esc(o.classOverride)}" placeholder="${esc(o.classAuto || '未分類')}" aria-label="${esc(o.code)} 指定班級">
+      <button type="button" class="btn small" data-save="${esc(o.code)}">儲存</button></td></tr>`).join('')
+    || '<tr><td colspan="7" class="muted">沒有有效訂單</td></tr>';
 }
 
 async function load() {

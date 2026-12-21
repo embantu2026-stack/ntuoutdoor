@@ -1,0 +1,138 @@
+// 報名進度：從 iRunner 後台讀取所有訂單，依班級、報名組別匯總。
+// 只保留統計需要的欄位（訂單編號、狀態、團體名稱、小隊名稱、報名項目、人數），不保存任何成員個資。
+const { parse } = require('node-html-parser');
+const { ITEMS } = require('./excel');
+
+// 不算進進度的訂單狀態
+const EXCLUDED = ['已取消', '失效', '逾期', '已退款', '交易失敗', '已併單', '核保失敗'];
+const PAID = ['已繳款', '訂單成立(0元)', '金額溢繳'];
+const HIDE = '隱藏'; // 管理者把班級設成「隱藏」＝不列入（例如測試訂單）
+
+const text = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
+
+/** 篩選訂單頁（/board/filter）回傳的表格 → [{code, status}] */
+function parseOrderList(html) {
+  const root = parse(html);
+  return root.querySelectorAll('tbody tr').map((tr) => {
+    const cells = tr.querySelectorAll('td');
+    const a = tr.querySelector('a[href*="/dashboard/order/"]');
+    return a && { code: text(a), status: text(cells[0]) };
+  }).filter(Boolean);
+}
+
+/** 單一訂單頁（/dashboard/order/{code}）→ {teamName, members:[{item, subteam, leg}]} */
+function parseOrder(html) {
+  const root = parse(html);
+  const teamName = text(root.querySelector('#leader_TeamName'));
+  const table = root.querySelector('#dataTable-mem');
+  if (!table) return null;
+  const heads = table.querySelectorAll('thead th').map(text);
+  const col = heads.indexOf('報名項目');
+  if (col < 0) return null;
+  const members = table.querySelectorAll('tbody tr').map((tr) => {
+    const cell = tr.querySelectorAll('td')[col];
+    if (!cell) return null;
+    const badge = (suffix) => text(cell.querySelectorAll('span').find((s) => (s.getAttribute('id') || '').endsWith(suffix)));
+    const item = cell.childNodes.find((n) => n.nodeType === 3 && n.text.trim());
+    return { item: item ? item.text.trim() : text(cell).split(' ')[0], subteam: badge('_teamname'), leg: badge('_relayno') };
+  }).filter(Boolean);
+  return { teamName, members };
+}
+
+/** 從團體名稱或小隊名稱猜班級：115C、108A、112級…；猜不到回傳 '' */
+function detectClass(...names) {
+  for (const s of names) {
+    const t = String(s || '').toUpperCase().replace(/[０-９Ａ-Ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+    let m = t.match(/(?<![0-9])(9\d|1[0-2]\d)\s*(?:級)?\s*([A-F])(?![A-Z])/);
+    if (m) return `${m[1]}${m[2]}`;
+    m = t.match(/(?<![0-9])(9\d|1[0-2]\d)(?![0-9])/);
+    if (m) return `${m[1]}級`;
+  }
+  return '';
+}
+
+/** 抓 iRunner 全部訂單（取消的不抓明細） */
+async function fetchOrders(client, { delayMs = 400 } = {}) {
+  const csrf = await client.fetchCsrf();
+  if (!csrf) throw Object.assign(new Error('iRunner 登入已失效'), { needLogin: true });
+  const body = new URLSearchParams({
+    event: String(client.actid), order_state: '', order_mode: '', isfree: '', filter: '', filter_input: '',
+    period: '', period_time: '', number_period: '', number_period_min: '', number_period_max: '',
+    regitems: '', paymodes: '', addoptions: '', custom_forms: '', csrf_token: csrf,
+  });
+  const res = await client.request('/board/filter', {
+    method: 'POST', body,
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest',
+      Origin: client.base, Referer: `${client.base}/dashboard/${client.actid}/filter` },
+  });
+  if (res.status !== 200) throw new Error(`讀取訂單清單失敗（HTTP ${res.status}）`);
+  const list = parseOrderList(await res.text());
+  const orders = [];
+  for (const o of list) {
+    if (EXCLUDED.includes(o.status)) { orders.push({ ...o, teamName: '', members: [] }); continue; }
+    const r = await client.getFollow(`/dashboard/order/${encodeURIComponent(o.code)}`);
+    const d = r.status === 200 ? parseOrder(await r.text()) : null;
+    if (!d) throw new Error(`讀取訂單 ${o.code} 失敗`);
+    orders.push({ ...o, teamName: d.teamName, members: d.members });
+    await new Promise((s) => setTimeout(s, delayMs));
+  }
+  return orders;
+}
+
+/** 存進資料庫的快照：每張訂單一筆，小隊合併成人數 */
+function toSnapshot(orders) {
+  return {
+    updatedAt: new Date().toISOString(),
+    orders: orders.map((o) => {
+      const teams = {};
+      for (const m of o.members) {
+        const k = `${m.item}\u0000${m.subteam}`;
+        teams[k] ||= { item: m.item, subteam: m.subteam, people: 0 };
+        teams[k].people++;
+      }
+      const list = Object.values(teams);
+      return { code: o.code, status: o.status, teamName: o.teamName, people: o.members.length, teams: list,
+        classAuto: detectClass(o.teamName, ...list.map((t) => t.subteam)) };
+    }),
+  };
+}
+
+/** 給網站看的匯總：班級 → 組別 → 隊伍（套用管理者手動設定的班級） */
+function summarize(snapshot, overrides = {}) {
+  const rows = [];
+  for (const o of snapshot?.orders || []) {
+    if (EXCLUDED.includes(o.status)) continue;
+    const cls = overrides[o.code] || o.classAuto || '未分類';
+    if (cls === HIDE) continue;
+    const paid = PAID.includes(o.status);
+    for (const t of o.teams) {
+      rows.push({ cls, item: t.item, team: t.subteam || o.teamName, people: t.people, status: o.status, paid });
+    }
+  }
+  const order = (c) => (c === '未分類' ? [2, ''] : /級|[A-Z]$/.test(c) ? [0, c] : [1, c]);
+  const classes = [...new Set(rows.map((r) => r.cls))].sort((a, b) => {
+    const [pa, sa] = order(a), [pb, sb] = order(b);
+    return pa - pb || sb.localeCompare(sa, 'zh-Hant', { numeric: true }); // 新的級別在前
+  });
+  const rank = (it) => (ITEMS.includes(it) ? ITEMS.indexOf(it) : 99);
+  const items = [...new Set(rows.map((r) => r.item))].sort((a, b) => rank(a) - rank(b));
+  return {
+    updatedAt: snapshot?.updatedAt || null,
+    totals: { teams: rows.filter((r) => r.item !== '小小馬').length, people: rows.reduce((s, r) => s + r.people, 0),
+      paidPeople: rows.filter((r) => r.paid).reduce((s, r) => s + r.people, 0) },
+    items,
+    classes: classes.map((cls) => {
+      const rs = rows.filter((r) => r.cls === cls);
+      return {
+        cls,
+        people: rs.reduce((s, r) => s + r.people, 0),
+        groups: items.filter((it) => rs.some((r) => r.item === it)).map((it) => ({
+          item: it,
+          teams: rs.filter((r) => r.item === it).map(({ team, people, status, paid }) => ({ team, people, status, paid })),
+        })),
+      };
+    }),
+  };
+}
+
+module.exports = { parseOrderList, parseOrder, detectClass, fetchOrders, toSnapshot, summarize, HIDE };
