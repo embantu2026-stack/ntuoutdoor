@@ -36,10 +36,12 @@ function shortItem(item) {
   return g ? `${d}（${g}）` : d;
 }
 
-const payBadge = (t) => `<span class="badge ${t.paid ? 's-approved' : 's-pending'}">${esc(t.status)}</span>`;
+const payBadge = (t) => `<span class="badge ${t.paid ? 's-approved' : t.overdue ? 's-rejected' : 's-pending'}">${esc(t.overdue ? '逾期未繳' : t.status)}</span>`;
 const num = (n, cls = '') => `<td class="num ${cls}${n ? '' : ' zero'}">${n}</td>`;
-/** 一個分組（競賽組／歡樂組／合計）的三格：隊數、已繳、未繳；第一格畫分組隔線 */
-const trio = (c, tot = '') => num(c.teams, `gs ${tot}`) + num(c.paid, `ok ${tot}`) + num(c.unpaid, `warn ${tot}`);
+/** 一個分組（競賽組／歡樂組／合計）的四格：隊數、已繳、未繳、逾期；第一格畫分組隔線 */
+const cells = (c, tot = '') => num(c.teams, `gs ${tot}`) + num(c.paid, `ok ${tot}`) + num(c.unpaid, `warn ${tot}`) + num(c.overdue, `bad ${tot}`);
+/** 有逾期才顯示的補充文字 */
+const late = (n, unit) => (n ? `／逾期 ${n}${unit}` : '');
 
 async function renderMain() {
   app.replaceChildren($('#tpl-main').content.cloneNode(true));
@@ -52,32 +54,33 @@ async function renderMain() {
   $('#updated').textContent = d.updatedAt ? `最後更新：${fmtDate(d.updatedAt, true)}` : '尚未更新過，請稍後再來看。';
   const T = d.totals;
   $('#stats').innerHTML = [
-    ['競賽組隊伍', `${T.comp.teams}`, `已繳 ${T.comp.paid}／未繳 ${T.comp.unpaid}`],
-    ['歡樂組隊伍', `${T.fun.teams}`, `已繳 ${T.fun.paid}／未繳 ${T.fun.unpaid}`],
-    ['接力報名人數', `${T.people}`, `${d.stats.length} 個班級／分類`],
+    ['競賽組隊伍', `${T.comp.teams}`, `已繳 ${T.comp.paid}／未繳 ${T.comp.unpaid}${late(T.comp.overdue, '')}`],
+    ['歡樂組隊伍', `${T.fun.teams}`, `已繳 ${T.fun.paid}／未繳 ${T.fun.unpaid}${late(T.fun.overdue, '')}`],
+    ['接力報名人數', `${T.people}`, `${d.stats.filter((s) => s.all.teams).length} 個班級／分類`],
     ['小小馬', `${d.kids.people} 人`, `已繳 ${d.kids.list.filter((k) => k.paid).reduce((s, k) => s + k.people, 0)} 人`],
   ].map(([k, v, sub]) => `<div class="stat"><div class="v">${v}</div><div class="k">${k}<br>${sub}</div></div>`).join('');
 
   $('#stat-table').innerHTML = `
     <thead>
-      <tr><th rowspan="2" class="cls">班級</th><th colspan="3" class="grp gs">競賽組 21K</th><th colspan="3" class="grp gs">歡樂組 10.5K</th><th colspan="3" class="grp gs tot">合計</th></tr>
-      <tr><th class="num gs ">隊數</th><th class="num ">已繳</th><th class="num ">未繳</th><th class="num gs ">隊數</th><th class="num ">已繳</th><th class="num ">未繳</th><th class="num gs tot">隊數</th><th class="num tot">已繳</th><th class="num tot">未繳</th></tr>
+      <tr><th rowspan="2" class="cls">班級</th><th colspan="4" class="grp gs">競賽組 21K</th><th colspan="4" class="grp gs">歡樂組 10.5K</th><th colspan="4" class="grp gs tot">合計</th></tr>
+      <tr><th class="num gs">隊數</th><th class="num">已繳</th><th class="num">未繳</th><th class="num">逾期</th><th class="num gs">隊數</th><th class="num">已繳</th><th class="num">未繳</th><th class="num">逾期</th><th class="num gs tot">隊數</th><th class="num tot">已繳</th><th class="num tot">未繳</th><th class="num tot">逾期</th></tr>
     </thead>
     <tbody>${d.stats.map((s) => `<tr><th><a href="#c-${encodeURIComponent(s.cls)}">${esc(s.cls)}</a></th>
-      ${trio(s.comp)}
-      ${trio(s.fun)}
-      ${trio(s.all, 'tot')}</tr>`).join('')
-      || '<tr><td colspan="10" class="muted">目前還沒有接力隊伍報名</td></tr>'}</tbody>
+      ${cells(s.comp)}
+      ${cells(s.fun)}
+      ${cells(s.all, 'tot')}</tr>`).join('')
+      || '<tr><td colspan="13" class="muted">目前還沒有接力隊伍報名</td></tr>'}</tbody>
     ${d.stats.length ? `<tfoot><tr><th>總計</th>
-      ${trio(T.comp)}
-      ${trio(T.fun)}
-      ${trio(T, 'tot')}</tr></tfoot>` : ''}`;
+      ${cells(T.comp)}
+      ${cells(T.fun)}
+      ${cells(T, 'tot')}</tr></tfoot>` : ''}`;
 
   const K = d.kids;
   const kidsPaid = K.list.filter((k) => k.paid).reduce((s, k) => s + k.people, 0);
+  const kidsLate = K.overduePeople ? `另有 <strong>${K.overduePeople}</strong> 人逾期未繳費，不計入。` : '';
   $('#kids').innerHTML = K.people
-    ? `共 <strong>${K.people}</strong> 人報名（已繳 ${kidsPaid} 人、未繳 ${K.people - kidsPaid} 人），來自 ${K.list.length} 份報名。`
-    : '<span class="muted">目前還沒有人報名小小馬。</span>';
+    ? `共 <strong>${K.people}</strong> 人報名（已繳 ${kidsPaid} 人、未繳 ${K.people - kidsPaid} 人），來自 ${K.teams} 份報名。${kidsLate}`
+    : `<span class="muted">目前沒有有效的小小馬報名。</span>${kidsLate}`;
 
   $('#classes').innerHTML = d.classes.map((c) => `
     <section class="card" id="c-${esc(encodeURIComponent(c.cls))}">
@@ -86,9 +89,9 @@ async function renderMain() {
       <div class="table-wrap flat"><table class="grid compact team-table">
         <colgroup><col class="c-item"><col class="c-team"><col class="c-num"><col class="c-pay"></colgroup>
         <thead><tr><th>組別</th><th>隊名</th><th>人數</th><th>繳費</th></tr></thead>
-        <tbody>${c.groups.map((g) => g.teams.map((t, i) => `<tr>
+        <tbody>${c.groups.map((g) => g.teams.map((t, i) => `<tr${t.overdue ? ' class="overdue"' : ''}>
           ${i === 0 ? `<td rowspan="${g.teams.length}">${esc(shortItem(g.item))}</td>` : ''}
-          <td>${esc(t.team)}</td><td>${t.people}</td><td>${payBadge(t)}</td></tr>`).join('')).join('')}</tbody>
+          <td class="t">${esc(t.team)}</td><td class="t">${t.people}</td><td>${payBadge(t)}</td></tr>`).join('')).join('')}</tbody>
       </table></div>
     </section>`).join('');
 }
@@ -130,7 +133,7 @@ async function loadAdminRows() {
     return;
   }
   $('#progress-time').textContent = p.updatedAt ? `最後更新 ${fmtDate(p.updatedAt, true)}` : '還沒有從 iRunner 讀過資料';
-  const cancelled = (s) => ['已取消', '失效', '逾期', '已退款', '交易失敗', '已併單', '核保失敗'].includes(s);
+  const cancelled = (s) => ['已取消', '失效', '已退款', '交易失敗', '已併單', '核保失敗'].includes(s);
   $('#progress-rows').innerHTML = p.orders.filter((o) => !cancelled(o.status)).map((o) => `<tr>
     <td class="mono small">${esc(o.code)}</td>
     <td>${esc(o.teamName)}</td>

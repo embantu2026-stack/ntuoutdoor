@@ -3,9 +3,10 @@
 const { parse } = require('node-html-parser');
 const { ITEMS } = require('./excel');
 
-// 不算進進度的訂單狀態
-const EXCLUDED = ['已取消', '失效', '逾期', '已退款', '交易失敗', '已併單', '核保失敗'];
+// 完全不列入進度的訂單狀態
+const EXCLUDED = ['已取消', '失效', '已退款', '交易失敗', '已併單', '核保失敗'];
 const PAID = ['已繳款', '訂單成立(0元)', '金額溢繳'];
+const OVERDUE = '逾期'; // 超過繳費期限：另外列出，不算進隊數與人數
 const HIDE = '隱藏'; // 管理者把班級設成「隱藏」＝不列入（例如測試訂單）
 
 const text = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
@@ -117,10 +118,10 @@ function summarize(snapshot, overrides = {}) {
   const rows = [];
   for (const o of snapshot?.orders || []) {
     if (EXCLUDED.includes(o.status) || overrides[o.code] === HIDE) continue;
-    const paid = PAID.includes(o.status);
+    const paid = PAID.includes(o.status), overdue = o.status === OVERDUE;
     for (const t of o.teams) {
       rows.push({ cls: teamClass(t.item, o, overrides), item: t.item, div: division(t.item),
-        team: t.subteam || o.teamName, people: t.people, status: o.status, paid });
+        team: t.subteam || o.teamName, people: t.people, status: o.status, paid, overdue });
     }
   }
   const kids = rows.filter((r) => r.cls === KIDS);
@@ -132,8 +133,14 @@ function summarize(snapshot, overrides = {}) {
   });
   const rank = (it) => (ITEMS.includes(it) ? ITEMS.indexOf(it) : 99);
   const items = [...new Set(teams.map((r) => r.item))].sort((a, b) => rank(a) - rank(b));
-  const count = (rs) => ({ teams: rs.length, paid: rs.filter((r) => r.paid).length, unpaid: rs.filter((r) => !r.paid).length,
-    people: rs.reduce((s, r) => s + r.people, 0) });
+  // teams／people 只算有效報名（已繳＋未繳）；逾期另計
+  const sumPeople = (rs) => rs.reduce((s, r) => s + r.people, 0);
+  const count = (rs) => {
+    const live = rs.filter((r) => !r.overdue), late = rs.filter((r) => r.overdue);
+    return { teams: live.length, paid: live.filter((r) => r.paid).length, unpaid: live.filter((r) => !r.paid).length,
+      people: sumPeople(live), overdue: late.length, overduePeople: sumPeople(late) };
+  };
+  const pub = ({ team, people, status, paid, overdue }) => ({ team, people, status, paid, overdue });
   return {
     updatedAt: snapshot?.updatedAt || null,
     totals: { ...count(teams), comp: count(teams.filter((r) => r.div === 'comp')), fun: count(teams.filter((r) => r.div === 'fun')) },
@@ -141,15 +148,15 @@ function summarize(snapshot, overrides = {}) {
       const rs = teams.filter((r) => r.cls === cls);
       return { cls, comp: count(rs.filter((r) => r.div === 'comp')), fun: count(rs.filter((r) => r.div === 'fun')), all: count(rs) };
     }),
-    kids: { ...count(kids), list: kids.map(({ team, people, status, paid }) => ({ team, people, status, paid })) },
+    kids: { ...count(kids), list: kids.map(pub) },
     classes: classes.map((cls) => {
       const rs = teams.filter((r) => r.cls === cls);
       return {
         cls,
-        people: rs.reduce((s, r) => s + r.people, 0),
+        people: count(rs).people,
         groups: items.filter((it) => rs.some((r) => r.item === it)).map((it) => ({
           item: it,
-          teams: rs.filter((r) => r.item === it).map(({ team, people, status, paid }) => ({ team, people, status, paid })),
+          teams: rs.filter((r) => r.item === it).sort((a, b) => a.overdue - b.overdue).map(pub), // 逾期排最後
         })),
       };
     }),
